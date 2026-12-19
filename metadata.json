@@ -1,0 +1,6 @@
+{
+  "name": "Bee Garden CAD Blueprint",
+  "description": "Complete millimeter-accurate CAD blueprint package, CNC nesting layout, bill of materials, DXF export, and interactive 3D assembly viewer for the 1000x1800mm lite-plywood Bee Garden puppet booth.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
