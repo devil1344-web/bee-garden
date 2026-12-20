@@ -98,26 +98,26 @@ function createWoodDiscTexture(anisotropy: number): { map: THREE.CanvasTexture; 
   b.height = 512;
   const bCtx = b.getContext('2d')!;
 
-  ctx.fillStyle = '#b88438';
+  ctx.fillStyle = '#c9910c';
   ctx.fillRect(0, 0, 512, 512);
   bCtx.fillStyle = '#888888';
   bCtx.fillRect(0, 0, 512, 512);
 
-  // Crisp weathered grain planks matching darkened golden booth palette
+  // Clean darkened golden-yellow grain matched to booth floor plank & hinges
   for (let i = 0; i < 120; i++) {
     const y = (i / 120) * 512;
     const h = 2 + (i % 4);
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(98, 56, 16, 0.24)' : 'rgba(232, 186, 102, 0.18)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(116, 82, 6, 0.14)' : 'rgba(232, 178, 36, 0.12)';
     ctx.fillRect(0, y, 512, h);
-    bCtx.fillStyle = i % 2 === 0 ? '#787878' : '#b2b2b2';
+    bCtx.fillStyle = i % 2 === 0 ? '#7c7c7c' : '#aeaeae';
     bCtx.fillRect(0, y, 512, h * 0.7);
   }
 
-  // Slight organic edge darkening
-  const grad = ctx.createRadialGradient(256, 256, 60, 256, 256, 256);
-  grad.addColorStop(0, 'rgba(250, 228, 198, 0.12)');
-  grad.addColorStop(0.82, 'rgba(125, 82, 42, 0.08)');
-  grad.addColorStop(1, 'rgba(72, 44, 20, 0.45)');
+  // Soft tidy rim vignette in same hue family
+  const grad = ctx.createRadialGradient(256, 256, 70, 256, 256, 256);
+  grad.addColorStop(0, 'rgba(238, 186, 46, 0.10)');
+  grad.addColorStop(0.84, 'rgba(124, 88, 7, 0.05)');
+  grad.addColorStop(1, 'rgba(104, 72, 6, 0.22)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
@@ -179,36 +179,69 @@ function createBarkTexture(anisotropy: number): { map: THREE.CanvasTexture; bump
 
 function createLogInnerTexture(anisotropy: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#5c3719';
-  ctx.fillRect(0, 0, 256, 256);
+  const rng = makeRng(311);
+  ctx.fillStyle = '#3e220e';
+  ctx.fillRect(0, 0, 512, 512);
 
   // Brick-like staggered wood blocks matching photo interior of hollow log
-  ctx.strokeStyle = '#241206';
-  ctx.lineWidth = 3.5;
+  const blockShades = ['#693d1b', '#5a3316', '#744520', '#4f2c12', '#7e4c24', '#633818'];
   const rows = 8;
-  const rh = 256 / rows;
+  const rh = 512 / rows;
+  const bw = 84;
   for (let r = 0; r < rows; r++) {
     const y = r * rh;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(256, y);
-    ctx.stroke();
-    const offset = r % 2 === 0 ? 0 : 21;
-    for (let x = offset; x < 256; x += 42) {
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x, y + rh);
-      ctx.stroke();
+    const offset = r % 2 === 0 ? 0 : bw / 2;
+    for (let x = -bw; x < 512 + bw; x += bw) {
+      ctx.fillStyle = blockShades[Math.floor(rng() * blockShades.length)];
+      ctx.fillRect(x + offset + 2.5, y + 2.5, bw - 5, rh - 5);
+      // Fine horizontal wood grain per block
+      for (let g = 0; g < 6; g++) {
+        ctx.fillStyle = g % 2 === 0 ? 'rgba(30, 14, 4, 0.16)' : 'rgba(195, 136, 74, 0.12)';
+        ctx.fillRect(x + offset + 3, y + 6 + g * 9, bw - 6, 2.2);
+      }
+      ctx.strokeStyle = '#1f0e04';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + offset + 1.5, y + 1.5, bw - 3, rh - 3);
     }
   }
+
+  // Soft depth AO darkening across the tunnel
+  const depthGrad = ctx.createLinearGradient(0, 0, 0, 512);
+  depthGrad.addColorStop(0, 'rgba(12, 6, 2, 0.28)');
+  depthGrad.addColorStop(0.5, 'rgba(12, 6, 2, 0.08)');
+  depthGrad.addColorStop(1, 'rgba(12, 6, 2, 0.28)');
+  ctx.fillStyle = depthGrad;
+  ctx.fillRect(0, 0, 512, 512);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = anisotropy;
+  return tex;
+}
+
+function createWoodRingTexture(anisotropy: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#b47d3d';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let r = 126; r >= 8; r -= 5) {
+    ctx.strokeStyle = r % 10 === 0 ? 'rgba(92, 54, 18, 0.34)' : 'rgba(232, 188, 118, 0.24)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(128, 128, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = anisotropy;
   return tex;
 }
@@ -223,32 +256,42 @@ function createStumpSignTexture(anisotropy: number): THREE.CanvasTexture {
   ctx.fillStyle = '#5f3a1c';
   ctx.fillRect(0, 0, 512, 640);
 
-  // Crisp bright warm oval cut-wood face matching client photo
+  // Crisp warm honey-cream cut-wood face for high legibility
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(256, 320, 232, 294, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#cfa046';
+  ctx.fillStyle = '#dfb45a';
   ctx.fill();
   ctx.lineWidth = 14;
-  ctx.strokeStyle = '#8b5a2b';
+  ctx.strokeStyle = '#7d4d21';
   ctx.stroke();
   ctx.clip();
 
-  // Warm vertical wood grain
+  // Subtle clean vertical wood grain + delicate concentric growth rings
   for (let i = 0; i < 128; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(155, 102, 42, 0.1)' : 'rgba(255, 250, 230, 0.12)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(148, 96, 34, 0.08)' : 'rgba(255, 248, 220, 0.11)';
     ctx.fillRect(i * 4.1, 0, 2, 640);
   }
-  const vignette = ctx.createRadialGradient(256, 320, 115, 256, 320, 292);
-  vignette.addColorStop(0, 'rgba(255, 246, 216, 0)');
-  vignette.addColorStop(1, 'rgba(152, 98, 36, 0.28)');
+  for (let ring = 0; ring < 14; ring++) {
+    const rx = 56 + ring * 13.5;
+    const ry = 72 + ring * 16.8;
+    ctx.strokeStyle = ring % 2 === 0 ? 'rgba(132, 82, 24, 0.10)' : 'rgba(255, 246, 212, 0.10)';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.ellipse(256, 320, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const vignette = ctx.createRadialGradient(256, 320, 118, 256, 320, 294);
+  vignette.addColorStop(0, 'rgba(255, 248, 222, 0)');
+  vignette.addColorStop(0.85, 'rgba(142, 88, 26, 0.14)');
+  vignette.addColorStop(1, 'rgba(110, 62, 16, 0.30)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, 512, 640);
 
-  // Razor-sharp forest-emerald ink matching client photo
+  // Razor-sharp forest-emerald ink
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#155624';
+  ctx.fillStyle = '#135121';
   ctx.font = '800 94px "Plus Jakarta Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
   ctx.fillText('Stop', 256, 174);
   ctx.fillText('Smell', 256, 268);
@@ -299,42 +342,92 @@ function createStumpSignTexture(anisotropy: number): THREE.CanvasTexture {
 }
 
 function createSunflowerCenterTexture(anisotropy: number): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  const size = 1024;
+  const half = size / 2;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
+  c.width = size;
+  c.height = size;
   const ctx = c.getContext('2d')!;
   const b = document.createElement('canvas');
-  b.width = 512;
-  b.height = 512;
+  b.width = size;
+  b.height = size;
   const bCtx = b.getContext('2d')!;
 
-  const grad = ctx.createRadialGradient(256, 256, 15, 256, 256, 256);
-  grad.addColorStop(0, '#140602');
-  grad.addColorStop(0.56, '#2d1104');
-  grad.addColorStop(0.84, '#5a2508');
-  grad.addColorStop(1, '#d9880c');
+  // Rich velvety radial base matching photo: espresso pit -> chocolate -> mahogany -> golden collar
+  const grad = ctx.createRadialGradient(half, half, 12, half, half, half);
+  grad.addColorStop(0.0, '#120502');
+  grad.addColorStop(0.30, '#1e0903');
+  grad.addColorStop(0.62, '#3a1406');
+  grad.addColorStop(0.82, '#692a09');
+  grad.addColorStop(0.93, '#c46c0a');
+  grad.addColorStop(1.0, '#d98a0c');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 512);
-  bCtx.fillStyle = '#404040';
-  bCtx.fillRect(0, 0, 512, 512);
+  ctx.fillRect(0, 0, size, size);
 
+  bCtx.fillStyle = '#242424';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Tight geometric Fibonacci phyllotaxis lattice (exact starry woven pattern of reference photo)
   const golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < 820; i++) {
-    const r = Math.sqrt(i / 820) * 244;
+  const total = 1850;
+  for (let i = 0; i < total; i++) {
+    const rn = Math.sqrt((i + 0.5) / total);
+    const r = rn * (half - 10);
     const th = i * golden;
-    const x = 256 + Math.cos(th) * r;
-    const y = 256 + Math.sin(th) * r;
-    const sr = 3.8 + (r / 256) * 2.5;
-    ctx.fillStyle = r > 205 ? '#f5b822' : r > 155 ? '#9c5416' : i % 3 === 0 ? '#5c2c0e' : '#190a03';
+    const x = half + Math.cos(th) * r;
+    const y = half + Math.sin(th) * r;
+    const sr = 5.0 + rn * 6.8;
+
+    // Dark diamond floret seed socket
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(th);
+    ctx.fillStyle =
+      rn < 0.30 ? '#160602' : rn < 0.68 ? '#2b0e04' : rn < 0.86 ? '#461806' : '#6e2d08';
     ctx.beginPath();
-    ctx.arc(x, y, sr, 0, Math.PI * 2);
+    ctx.moveTo(sr * 1.15, 0);
+    ctx.lineTo(0, sr * 0.72);
+    ctx.lineTo(-sr * 0.95, 0);
+    ctx.lineTo(0, -sr * 0.72);
+    ctx.closePath();
     ctx.fill();
 
-    bCtx.fillStyle = r > 180 ? '#ffffff' : '#bcbcbc';
+    // Crisp tiny starry tip speck (subtle cream-tan mid ring, vivid gold outer ring)
+    if (rn > 0.24) {
+      const tipColor =
+        rn > 0.86
+          ? '#ffd13a'
+          : rn > 0.74
+            ? '#f0a630'
+            : rn > 0.54
+              ? '#c98e54'
+              : '#7d4a26';
+      ctx.fillStyle = tipColor;
+      ctx.beginPath();
+      ctx.arc(sr * 0.22, 0, rn > 0.76 ? sr * 0.42 : sr * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Matching high-contrast bump ridge
+    const gVal = Math.min(255, Math.floor(100 + rn * 135));
+    bCtx.save();
+    bCtx.translate(x, y);
+    bCtx.rotate(th);
+    bCtx.fillStyle = `rgb(${gVal},${gVal},${gVal})`;
     bCtx.beginPath();
-    bCtx.arc(x, y, sr * 0.9, 0, Math.PI * 2);
+    bCtx.ellipse(0, 0, sr * 0.85, sr * 0.62, 0, 0, Math.PI * 2);
     bCtx.fill();
+    bCtx.restore();
   }
+
+  // Deep soft ambient occlusion right inside the center pit
+  const pitAo = ctx.createRadialGradient(half, half, 4, half, half, half * 0.42);
+  pitAo.addColorStop(0.0, 'rgba(8, 2, 1, 0.72)');
+  pitAo.addColorStop(0.6, 'rgba(18, 5, 2, 0.28)');
+  pitAo.addColorStop(1.0, 'rgba(18, 5, 2, 0.0)');
+  ctx.fillStyle = pitAo;
+  ctx.fillRect(0, 0, size, size);
 
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -344,34 +437,85 @@ function createSunflowerCenterTexture(anisotropy: number): { map: THREE.CanvasTe
   return { map, bump };
 }
 
-function createSunflowerPetalTexture(anisotropy: number): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  const grad = ctx.createLinearGradient(0, 256, 0, 0);
-  grad.addColorStop(0, '#a85202');
-  grad.addColorStop(0.28, '#d47b04');
-  grad.addColorStop(0.75, '#e5a408');
-  grad.addColorStop(1, '#edbb0c');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 256);
+function createSunflowerPetalTextures(anisotropy: number): {
+  back: THREE.CanvasTexture;
+  front: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
+} {
+  const w = 256;
+  const h = 512;
 
-  // Fine longitudinal veins
-  for (let i = 0; i < 16; i++) {
-    const x = 10 + (i / 15) * 108;
-    ctx.strokeStyle = i % 2 === 0 ? 'rgba(180, 100, 0, 0.22)' : 'rgba(255, 248, 175, 0.22)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(64 + (x - 64) * 0.4, 256);
-    ctx.quadraticCurveTo(x, 128, 64 + (x - 64) * 0.25, 0);
-    ctx.stroke();
+  const makePetalColor = (isFront: boolean) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createLinearGradient(0, h, 0, 0);
+    if (isFront) {
+      grad.addColorStop(0.0, '#d97a02');
+      grad.addColorStop(0.11, '#f7ae08');
+      grad.addColorStop(0.32, '#ffd016');
+      grad.addColorStop(0.72, '#ffe228');
+      grad.addColorStop(1.0, '#ffee44');
+    } else {
+      grad.addColorStop(0.0, '#b85c01');
+      grad.addColorStop(0.13, '#e59204');
+      grad.addColorStop(0.38, '#f5b80a');
+      grad.addColorStop(0.78, '#ffcf18');
+      grad.addColorStop(1.0, '#ffe028');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle sunlit center sheen + twin longitudinal creases matching real sunflower petals
+    const sheen = ctx.createLinearGradient(0, 0, w, 0);
+    sheen.addColorStop(0.0, 'rgba(180, 102, 0, 0.14)');
+    sheen.addColorStop(0.28, 'rgba(255, 248, 175, 0.16)');
+    sheen.addColorStop(0.5, 'rgba(195, 118, 0, 0.14)');
+    sheen.addColorStop(0.72, 'rgba(255, 248, 175, 0.16)');
+    sheen.addColorStop(1.0, 'rgba(180, 102, 0, 0.14)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 18; i++) {
+      const x = 14 + (i / 17) * (w - 28);
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(165, 90, 0, 0.16)' : 'rgba(255, 250, 195, 0.22)';
+      ctx.lineWidth = i === 8 || i === 9 ? 3.2 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5 + (x - w * 0.5) * 0.35, h);
+      ctx.quadraticCurveTo(x, h * 0.48, w * 0.5 + (x - w * 0.5) * 0.2, 0);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = anisotropy;
+    return tex;
+  };
+
+  const b = document.createElement('canvas');
+  b.width = w;
+  b.height = h;
+  const bCtx = b.getContext('2d')!;
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 18; i++) {
+    const x = 14 + (i / 17) * (w - 28);
+    bCtx.strokeStyle = i % 2 === 0 ? '#5a5a5a' : '#b8b8b8';
+    bCtx.lineWidth = 4;
+    bCtx.beginPath();
+    bCtx.moveTo(w * 0.5 + (x - w * 0.5) * 0.35, h);
+    bCtx.quadraticCurveTo(x, h * 0.48, w * 0.5 + (x - w * 0.5) * 0.2, 0);
+    bCtx.stroke();
   }
+  const bump = new THREE.CanvasTexture(b);
+  bump.anisotropy = anisotropy;
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = anisotropy;
-  return tex;
+  return {
+    back: makePetalColor(false),
+    front: makePetalColor(true),
+    bump,
+  };
 }
 
 function createCosmosPetalTexture(anisotropy: number): THREE.CanvasTexture {
@@ -380,20 +524,20 @@ function createCosmosPetalTexture(anisotropy: number): THREE.CanvasTexture {
   c.height = 256;
   const ctx = c.getContext('2d')!;
   const grad = ctx.createLinearGradient(0, 256, 0, 0);
-  grad.addColorStop(0, '#9e0d4d');
-  grad.addColorStop(0.32, '#eb1f77');
-  grad.addColorStop(0.8, '#ff59a2');
-  grad.addColorStop(1, '#ff8cc2');
+  grad.addColorStop(0, '#8f0a44');
+  grad.addColorStop(0.24, '#d9196a');
+  grad.addColorStop(0.68, '#f64d94');
+  grad.addColorStop(1, '#ff89c0');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 256);
 
-  for (let i = 0; i < 14; i++) {
-    const x = 8 + (i / 13) * 112;
-    ctx.strokeStyle = i % 2 === 0 ? 'rgba(165, 16, 82, 0.26)' : 'rgba(255, 210, 234, 0.25)';
-    ctx.lineWidth = 2.2;
+  for (let i = 0; i < 18; i++) {
+    const x = 6 + (i / 17) * 116;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(138, 10, 68, 0.30)' : 'rgba(255, 224, 240, 0.28)';
+    ctx.lineWidth = i % 3 === 0 ? 2.4 : 1.5;
     ctx.beginPath();
-    ctx.moveTo(64 + (x - 64) * 0.2, 256);
-    ctx.lineTo(x, 0);
+    ctx.moveTo(64 + (x - 64) * 0.16, 256);
+    ctx.quadraticCurveTo(x * 0.92 + 5, 130, x, 0);
     ctx.stroke();
   }
 
@@ -533,7 +677,11 @@ function createMonarchWingTexture(anisotropy: number, isHind: boolean): THREE.Ca
       [235, 145, 335, 86, 412, 118, 315, 158],
       [345, 255, 435, 232, 415, 305, 325, 318],
     ];
-    ctx.fillStyle = '#f58416';
+    const wingGrad = ctx.createLinearGradient(40, 380, 440, 120);
+    wingGrad.addColorStop(0, '#df6406');
+    wingGrad.addColorStop(0.55, '#f68a14');
+    wingGrad.addColorStop(1, '#ffb02a');
+    ctx.fillStyle = wingGrad;
     cells.forEach(([x0, y0, x1, y1, x2, y2, x3, y3]) => {
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -543,17 +691,23 @@ function createMonarchWingTexture(anisotropy: number, isHind: boolean): THREE.Ca
       ctx.fill();
     });
     ctx.fillStyle = '#ffffff';
-    for (let i = 0; i < 8; i++) {
-      const t = i / 7;
-      const x = 460 - t * 145;
-      const y = 115 + t * 235;
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8;
+      const x = 468 - t * 158;
+      const y = 110 + t * 245;
       ctx.beginPath();
-      ctx.arc(x, y, 7.5, 0, Math.PI * 2);
+      ctx.arc(x, y, 7.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(x - 18, y - 5, 4.5, 0, Math.PI * 2);
+      ctx.arc(x - 19, y - 5, 4.4, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Warm cream apical accent spots matching reference
+    ctx.fillStyle = '#ffe5b0';
+    ctx.beginPath();
+    ctx.arc(385, 86, 8, 0, Math.PI * 2);
+    ctx.arc(412, 96, 6, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     // Sculpted rounded lower hindwing
     ctx.beginPath();
@@ -562,7 +716,11 @@ function createMonarchWingTexture(anisotropy: number, isHind: boolean): THREE.Ca
     ctx.bezierCurveTo(445, 355, 310, 455, 170, 415);
     ctx.bezierCurveTo(60, 375, 10, 245, 22, 120);
     ctx.fill();
-    ctx.fillStyle = '#f58416';
+    const hindGrad = ctx.createRadialGradient(85, 195, 20, 120, 230, 310);
+    hindGrad.addColorStop(0, '#e86f09');
+    hindGrad.addColorStop(0.7, '#f8941e');
+    hindGrad.addColorStop(1, '#ffb336');
+    ctx.fillStyle = hindGrad;
     for (let i = 0; i < 6; i++) {
       const a = -0.35 + i * 0.25;
       ctx.beginPath();
@@ -573,10 +731,13 @@ function createMonarchWingTexture(anisotropy: number, isHind: boolean): THREE.Ca
       ctx.fill();
     }
     ctx.fillStyle = '#ffffff';
-    for (let i = 0; i < 7; i++) {
-      const a = -0.35 + i * 0.22;
+    for (let i = 0; i < 8; i++) {
+      const a = -0.36 + i * 0.21;
       ctx.beginPath();
-      ctx.arc(55 + Math.cos(a) * 335, 175 + Math.sin(a) * 255, 7, 0, Math.PI * 2);
+      ctx.arc(55 + Math.cos(a) * 336, 175 + Math.sin(a) * 255, 6.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(55 + Math.cos(a) * 314, 175 + Math.sin(a) * 238, 4.2, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -595,8 +756,9 @@ function createBeeWingTexture(anisotropy: number): THREE.CanvasTexture {
   ctx.clearRect(0, 0, 256, 128);
 
   const grad = ctx.createLinearGradient(0, 64, 256, 64);
-  grad.addColorStop(0, 'rgba(235, 242, 255, 0.72)');
-  grad.addColorStop(1, 'rgba(255, 255, 255, 0.35)');
+  grad.addColorStop(0, 'rgba(248, 240, 224, 0.80)');
+  grad.addColorStop(0.5, 'rgba(235, 244, 255, 0.56)');
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0.30)');
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.moveTo(6, 64);
@@ -605,15 +767,26 @@ function createBeeWingTexture(anisotropy: number): THREE.CanvasTexture {
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(55, 42, 28, 0.55)';
-  ctx.lineWidth = 2.4;
+  // Warm amber costal leading edge
+  ctx.strokeStyle = 'rgba(130, 82, 28, 0.78)';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(8, 62);
+  ctx.bezierCurveTo(62, 16, 196, 12, 242, 48);
   ctx.stroke();
 
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(55, 42, 28, 0.52)';
+  ctx.lineWidth = 1.9;
+  ctx.stroke();
+
+  ctx.lineWidth = 1.5;
   const veins = [
     [12, 66, 120, 34, 228, 44],
     [18, 69, 130, 64, 232, 68],
     [22, 72, 118, 92, 195, 92],
+    [82, 46, 98, 66, 94, 84],
+    [136, 36, 152, 62, 146, 86],
+    [186, 40, 194, 62, 186, 78],
   ];
   veins.forEach(([x0, y0, x1, y1, x2, y2]) => {
     ctx.beginPath();
@@ -707,6 +880,90 @@ function createBeveledDiscGeometry(radius: number, height: number): THREE.LatheG
   return new THREE.LatheGeometry(pts, 32);
 }
 
+function createCamberedWingGeometry(width: number, height: number, camber = 0.016, sweepBack = 0.012): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, height, 8, 6);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const u = (x + width / 2) / width; // 0 = root, 1 = tip
+    const v = (y + height / 2) / height;
+    const z = Math.sin(u * Math.PI) * camber - u * u * sweepBack + Math.sin(v * Math.PI) * camber * 0.35;
+    pos.setZ(i, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Sculpted sunflower disc facing +Z with EXACT planar polar UVs so the circular phyllotaxis map centers cleanly!
+function createSunflowerDiscGeometry(radius: number): THREE.LatheGeometry {
+  // Ordered bottom -> top so LatheGeometry outward normals point along +Y (which rotateX maps to +Z facing viewer)
+  const pts = [
+    new THREE.Vector2(0.0, -0.016),
+    new THREE.Vector2(radius * 0.98, -0.012),
+    new THREE.Vector2(radius * 1.0, 0.005),
+    new THREE.Vector2(radius * 0.96, 0.017),
+    new THREE.Vector2(radius * 0.84, 0.030),
+    new THREE.Vector2(radius * 0.65, 0.036), // lush raised seed cushion ring
+    new THREE.Vector2(radius * 0.42, 0.029),
+    new THREE.Vector2(radius * 0.20, 0.016),
+    new THREE.Vector2(0.0, 0.012), // sunken dark central pit
+  ];
+  const geo = new THREE.LatheGeometry(pts, 48);
+  // Rotate so Lathe +Y axis points out toward +Z (facing the viewer)
+  geo.rotateX(Math.PI / 2);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    uv.setXY(i, 0.5 + (x / (radius * 2)), 0.5 + (y / (radius * 2)));
+  }
+  uv.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Broad boat-shaped sunflower petal with twin sculpted longitudinal ridges & graceful pointed tip
+function createSunflowerPetalGeometry(length: number, width: number, curveBack = 0.02, cup = 0.016): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, length, 8, 12);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    const y = pos.getY(i) + length / 2;
+    const t = Math.max(0, Math.min(1, y / length));
+    // Broad rounded belly peaking around t=0.45, tapering cleanly to a crisp tip
+    const profile = Math.pow(Math.sin(Math.pow(t, 0.72) * Math.PI), 0.78);
+    x *= 0.24 + 0.94 * profile;
+    const xn = x / (width * 0.5 + 0.001);
+    // Gentle center groove + raised mid-blade ribs (pleated sunflower look)
+    const pleat = Math.sin(Math.abs(xn) * Math.PI) * 0.007 - Math.exp(-xn * xn * 9) * 0.005;
+    const z = Math.sin(t * Math.PI) * cup - Math.pow(t, 2.2) * curveBack + pleat * Math.sin(t * Math.PI);
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Broad heart-ovate serrated sunflower leaf
+function createSunflowerLeafGeometry(length: number, width: number, arch = 0.065): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, length, 8, 14);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    const y = pos.getY(i) + length / 2;
+    const t = Math.max(0, Math.min(1, y / length));
+    const baseHeart = Math.sin(Math.pow(t, 0.52) * Math.PI);
+    const tooth = 1 + 0.055 * Math.sin(t * Math.PI * 12) * Math.sin(t * Math.PI);
+    x *= baseHeart * tooth * (1 - 0.14 * t);
+    const midribFold = Math.abs(x / (width * 0.5 + 0.001)) * 0.022;
+    const z = -Math.pow(t, 1.65) * arch + midribFold;
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // =============================================================================
 // Main Builder
 // =============================================================================
@@ -735,13 +992,17 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
   track(barkMaps.bump);
 
   const logInnerTex = track(createLogInnerTexture(anisotropy));
+  const woodRingTex = track(createWoodRingTexture(anisotropy));
   const stumpSignTex = track(createStumpSignTexture(anisotropy));
 
   const sunCenterMaps = createSunflowerCenterTexture(anisotropy);
   track(sunCenterMaps.map);
   track(sunCenterMaps.bump);
 
-  const sunPetalTex = track(createSunflowerPetalTexture(anisotropy));
+  const sunPetalMaps = createSunflowerPetalTextures(anisotropy);
+  track(sunPetalMaps.back);
+  track(sunPetalMaps.front);
+  track(sunPetalMaps.bump);
   const cosmosPetalTex = track(createCosmosPetalTexture(anisotropy));
 
   const leafMaps = createLeafTexture(anisotropy);
@@ -758,28 +1019,28 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
 
   // PBR Materials
   const matMulchBase = track(
-    new THREE.MeshStandardMaterial({ map: mulchMaps.map, bumpMap: mulchMaps.bump, bumpScale: 0.018, roughness: 0.96, metalness: 0 })
+    new THREE.MeshStandardMaterial({ map: mulchMaps.map, bumpMap: mulchMaps.bump, bumpScale: 0.022, roughness: 0.96, metalness: 0 })
   );
   const matWoodDisc = track(
-    new THREE.MeshStandardMaterial({ map: woodDiscMaps.map, bumpMap: woodDiscMaps.bump, bumpScale: 0.008, roughness: 0.85, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({ map: woodDiscMaps.map, bumpMap: woodDiscMaps.bump, bumpScale: 0.006, roughness: 0.74, metalness: 0.02, envMapIntensity: 0.42 })
   );
   const matBark = track(
-    new THREE.MeshStandardMaterial({ map: barkMaps.map, bumpMap: barkMaps.bump, bumpScale: 0.022, roughness: 0.93, metalness: 0 })
+    new THREE.MeshStandardMaterial({ map: barkMaps.map, bumpMap: barkMaps.bump, bumpScale: 0.030, roughness: 0.93, metalness: 0 })
   );
   const matLogInner = track(new THREE.MeshStandardMaterial({ map: logInnerTex, roughness: 0.95, side: THREE.BackSide }));
-  const matLogRim = track(new THREE.MeshStandardMaterial({ color: 0xa67647, roughness: 0.86 }));
-  const matStumpFace = track(new THREE.MeshStandardMaterial({ map: stumpSignTex, roughness: 0.72 }));
+  const matLogRim = track(new THREE.MeshStandardMaterial({ map: woodRingTex, roughness: 0.80 }));
+  const matStumpFace = track(new THREE.MeshStandardMaterial({ map: stumpSignTex, roughness: 0.68 }));
   const matRock = track(
-    new THREE.MeshStandardMaterial({ map: rockMaps.map, bumpMap: rockMaps.bump, bumpScale: 0.012, roughness: 0.88, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({ map: rockMaps.map, bumpMap: rockMaps.bump, bumpScale: 0.011, roughness: 0.86, metalness: 0.02 })
   );
 
-  const matStem = track(new THREE.MeshStandardMaterial({ color: 0x3b6f23, roughness: 0.72 }));
+  const matStem = track(new THREE.MeshStandardMaterial({ color: 0x356b1f, roughness: 0.70 }));
   const matLeafDark = track(
     new THREE.MeshStandardMaterial({
       map: leafMaps.map,
       bumpMap: leafMaps.bump,
-      bumpScale: 0.006,
-      color: 0xd0e4c8,
+      bumpScale: 0.005,
+      color: 0xcbe3c2,
       roughness: 0.56,
       side: THREE.DoubleSide,
     })
@@ -788,55 +1049,83 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
     new THREE.MeshStandardMaterial({
       map: leafMaps.map,
       bumpMap: leafMaps.bump,
-      bumpScale: 0.005,
-      color: 0xe6f8d0,
-      roughness: 0.58,
+      bumpScale: 0.004,
+      color: 0xe2f6c8,
+      roughness: 0.56,
       side: THREE.DoubleSide,
     })
   );
   const matSunCenter = track(
-    new THREE.MeshStandardMaterial({ map: sunCenterMaps.map, bumpMap: sunCenterMaps.bump, bumpScale: 0.014, roughness: 0.94 })
+    new THREE.MeshStandardMaterial({
+      map: sunCenterMaps.map,
+      bumpMap: sunCenterMaps.bump,
+      bumpScale: 0.020,
+      roughness: 0.96,
+      metalness: 0.0,
+      envMapIntensity: 0.28,
+    })
   );
-  const matSunPetal = track(new THREE.MeshStandardMaterial({ map: sunPetalTex, roughness: 0.58, envMapIntensity: 0.72, side: THREE.DoubleSide }));
+  const matSunPetal = track(
+    new THREE.MeshStandardMaterial({
+      map: sunPetalMaps.back,
+      bumpMap: sunPetalMaps.bump,
+      bumpScale: 0.007,
+      roughness: 0.44,
+      metalness: 0.0,
+      envMapIntensity: 0.42,
+      side: THREE.DoubleSide,
+    })
+  );
   const matSunPetalInner = track(
-    new THREE.MeshStandardMaterial({ map: sunPetalTex, color: 0xffe4a0, roughness: 0.60, envMapIntensity: 0.72, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({
+      map: sunPetalMaps.front,
+      bumpMap: sunPetalMaps.bump,
+      bumpScale: 0.007,
+      roughness: 0.42,
+      metalness: 0.0,
+      envMapIntensity: 0.45,
+      side: THREE.DoubleSide,
+    })
   );
-  const matCosmosPink = track(new THREE.MeshStandardMaterial({ map: cosmosPetalTex, roughness: 0.48, side: THREE.DoubleSide }));
-  const matCosmosCenter = track(new THREE.MeshStandardMaterial({ color: 0xd49206, roughness: 0.76 }));
-  const matDaisyWhite = track(new THREE.MeshStandardMaterial({ color: 0xf7f2e3, roughness: 0.60, side: THREE.DoubleSide }));
+  const matCosmosPink = track(new THREE.MeshStandardMaterial({ map: cosmosPetalTex, roughness: 0.46, envMapIntensity: 0.46, side: THREE.DoubleSide }));
+  const matCosmosCenter = track(new THREE.MeshStandardMaterial({ color: 0xdc9806, roughness: 0.72 }));
+  const matPollenGold = track(new THREE.MeshStandardMaterial({ color: 0xffd02c, roughness: 0.78 }));
+  const matCalyx = track(new THREE.MeshStandardMaterial({ color: 0x2c6118, roughness: 0.66, side: THREE.DoubleSide }));
+  const matDaisyWhite = track(new THREE.MeshStandardMaterial({ color: 0xfbf8f1, roughness: 0.52, side: THREE.DoubleSide }));
 
-  const matBlackGloss = track(new THREE.MeshStandardMaterial({ color: 0x0f0d0c, roughness: 0.2, metalness: 0.16 }));
-  const matBlackMatte = track(new THREE.MeshStandardMaterial({ color: 0x161311, roughness: 0.72 }));
-  const matBeeYellow = track(new THREE.MeshStandardMaterial({ color: 0xd99b06, roughness: 0.52 }));
+  const matBlackGloss = track(new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.18, metalness: 0.22 }));
+  const matBlackMatte = track(new THREE.MeshStandardMaterial({ color: 0x181513, roughness: 0.74 }));
+  const matBeeYellow = track(new THREE.MeshStandardMaterial({ color: 0xe8a80a, roughness: 0.56, envMapIntensity: 0.46 }));
   const matBeeWing = track(
     new THREE.MeshPhysicalMaterial({
       map: beeWingTex,
       transparent: true,
       depthWrite: false,
-      roughness: 0.1,
-      metalness: 0.08,
+      roughness: 0.08,
+      metalness: 0.12,
+      clearcoat: 0.6,
       side: THREE.DoubleSide,
     })
   );
   const matLadybugRed = track(
-    new THREE.MeshPhysicalMaterial({ color: 0xe60d15, roughness: 0.1, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.06 })
+    new THREE.MeshPhysicalMaterial({ color: 0xd91018, roughness: 0.09, metalness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.05 })
   );
   const matBeetleGreen = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0x00a850,
-      emissive: 0x03381c,
-      emissiveIntensity: 0.3,
+      color: 0x05964c,
+      emissive: 0x024a1c,
+      emissiveIntensity: 0.2,
       roughness: 0.12,
-      metalness: 0.94,
+      metalness: 0.92,
       clearcoat: 1.0,
       clearcoatRoughness: 0.05,
     })
   );
   const matMonarchFore = track(
-    new THREE.MeshStandardMaterial({ map: monarchForeTex, transparent: true, alphaTest: 0.2, roughness: 0.54, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ map: monarchForeTex, transparent: true, alphaTest: 0.2, roughness: 0.52, side: THREE.DoubleSide })
   );
   const matMonarchHind = track(
-    new THREE.MeshStandardMaterial({ map: monarchHindTex, transparent: true, alphaTest: 0.2, roughness: 0.54, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ map: monarchHindTex, transparent: true, alphaTest: 0.2, roughness: 0.52, side: THREE.DoubleSide })
   );
 
   // =========================================================================
@@ -861,17 +1150,17 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
     { x: cx, z: +0.244, rx: 0.154, rz: 0.078 },
   ];
 
-  const chipGeo = track(new THREE.DodecahedronGeometry(0.0175, 0));
+  const chipGeo = track(new THREE.DodecahedronGeometry(0.0165, 0));
   const chipMat = track(new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }));
-  const chipCount = 620;
+  const chipCount = 920;
   const chips = new THREE.InstancedMesh(chipGeo, chipMat, chipCount);
   chips.receiveShadow = true;
   const rng = makeRng(2026);
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  const chipColors = [0x8c3412, 0x5c200a, 0xb84e20, 0x421506, 0xd1682e, 0x73290e, 0xa14118];
+  const chipColors = [0x8c3412, 0x5c200a, 0xb84e20, 0x421506, 0xd1682e, 0x73290e, 0xa14118, 0x6b260c];
   let placed = 0;
-  for (let tries = 0; tries < 1300 && placed < chipCount; tries++) {
+  for (let tries = 0; tries < 2200 && placed < chipCount; tries++) {
     const px = cx + (rng() - 0.5) * (bedW - 0.05);
     const pz = zBack + 0.02 + rng() * (bedD - 0.035);
     // Exact elliptical clearance so mulch neatly fills the 33.6mm channels between every stone
@@ -1037,11 +1326,11 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
 
   const leafBladeGeo = track(createLeafGeometry(0.058, 0.029, 0.014));
   const leafBladeMat = track(new THREE.MeshStandardMaterial({ roughness: 0.58, side: THREE.DoubleSide }));
-  const leavesPerBush = 150;
+  const leavesPerBush = 190;
   const bushLeaves = new THREE.InstancedMesh(leafBladeGeo, leafBladeMat, bushDefs.length * leavesPerBush);
   bushLeaves.castShadow = true;
   bushLeaves.receiveShadow = true;
-  const leafPalette = [0x245214, 0x326d1e, 0x458926, 0x5ea130, 0x1b3f0e, 0x70ad36];
+  const leafPalette = [0x245214, 0x326d1e, 0x458926, 0x5ea130, 0x1b3f0e, 0x72b03a];
   let bIdx = 0;
 
   const bushCoreGeo = track(new THREE.SphereGeometry(1, 14, 12));
@@ -1106,10 +1395,51 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
     rockTopY.push(floorY + 0.01 + rGeo.boundingBox!.max.y);
   });
 
+  // Subtle emerald moss tufts tucked around stump base, log base, and boulders
+  const mossTuftGeo = track(new THREE.DodecahedronGeometry(0.015, 0));
+  const mossTuftMat = track(new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }));
+  const mossAnchors = [
+    { x: cx - 0.49, z: +0.28, r: 0.14, n: 18 },
+    { x: cx - 0.34, z: -0.02, r: 0.16, n: 16 },
+    { x: rockDefs[0].x, z: rockDefs[0].z, r: 0.15, n: 14 },
+    { x: rockDefs[3].x, z: rockDefs[3].z, r: 0.13, n: 12 },
+    { x: rockDefs[4].x, z: rockDefs[4].z, r: 0.12, n: 12 },
+  ];
+  const mossCount = mossAnchors.reduce((acc, m) => acc + m.n, 0);
+  const mossTufts = new THREE.InstancedMesh(mossTuftGeo, mossTuftMat, mossCount);
+  let mIdx = 0;
+  const mossColors = [0x2f681c, 0x408024, 0x549830, 0x265214];
+  mossAnchors.forEach((ma) => {
+    for (let i = 0; i < ma.n; i++) {
+      const a = (i / ma.n) * Math.PI * 2 + rng() * 0.4;
+      const rad = ma.r * (0.85 + rng() * 0.25);
+      dummy.position.set(ma.x + Math.cos(a) * rad, floorY + 0.022 + rng() * 0.014, ma.z + Math.sin(a) * rad);
+      dummy.rotation.set(rng() * Math.PI, rng() * Math.PI, rng() * Math.PI);
+      dummy.scale.set(1.0 + rng() * 0.8, 0.5 + rng() * 0.5, 0.9 + rng() * 0.7);
+      dummy.updateMatrix();
+      mossTufts.setMatrixAt(mIdx, dummy.matrix);
+      color.setHex(mossColors[Math.floor(rng() * mossColors.length)]);
+      mossTufts.setColorAt(mIdx, color);
+      mIdx++;
+    }
+  });
+  mossTufts.instanceMatrix.needsUpdate = true;
+  if (mossTufts.instanceColor) mossTufts.instanceColor.needsUpdate = true;
+  mossTufts.computeBoundingSphere();
+  group.add(mossTufts);
+
   // =========================================================================
-  // 7. Giant Sunflowers (Left & Right, hugging beehive)
+  // 7. Giant Sunflowers (Left & Right, sculpted planar-UV disc & broad golden petals)
   // =========================================================================
-  const sunPetalGeo = track(createPetalGeometry(0.155, 0.05, 0.026, 0.016));
+  const sunDiscRadius = 0.114;
+  const sunDiscGeo = track(createSunflowerDiscGeometry(sunDiscRadius));
+  const sunPetalBackGeo = track(createSunflowerPetalGeometry(0.146, 0.068, 0.018, 0.015));
+  const sunPetalFrontGeo = track(createSunflowerPetalGeometry(0.132, 0.062, 0.012, 0.018));
+  const sunSepalGeo = track(createPetalGeometry(0.088, 0.04, -0.018, 0.008));
+  const sunLeafGeo = track(createSunflowerLeafGeometry(0.255, 0.136, 0.068));
+  const sunLeafSmGeo = track(createSunflowerLeafGeometry(0.205, 0.112, 0.052));
+  const pollenRimGeo = track(new THREE.SphereGeometry(0.0036, 6, 5));
+  const pollenRimMat = track(new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 }));
   const stemLeafGeo = track(createLeafGeometry(0.26, 0.128, 0.075));
   const smLeafGeo = track(createLeafGeometry(0.18, 0.088, 0.05));
 
@@ -1118,56 +1448,102 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
     const headX = cx + side * 0.60;
     const headY = 0.36;
     const headZ = -0.20;
+    const sunRng = makeRng(side < 0 ? 701 : 709);
 
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(cx + side * 0.56, floorY + 0.06, -0.25),
       new THREE.Vector3(cx + side * 0.59, -0.32, -0.25),
       new THREE.Vector3(cx + side * 0.62, +0.05, -0.23),
-      new THREE.Vector3(headX, headY - 0.02, headZ - 0.03),
+      new THREE.Vector3(headX, headY - 0.04, headZ - 0.036),
     ]);
-    const stGeo = track(new THREE.TubeGeometry(curve, 20, 0.018, 8, false));
+    const stGeo = track(new THREE.TubeGeometry(curve, 22, 0.020, 8, false));
     const stMesh = new THREE.Mesh(stGeo, matStem);
     stMesh.castShadow = true;
     fg.add(stMesh);
 
+    // Sweeping serrated sunflower leaves angled face-on to viewer, matching reference photo
     const leafSpots = [
-      { t: 0.44, dir: -side, rotY: side * 0.32, pitch: 0.58 },
-      { t: 0.60, dir: side, rotY: -side * 0.38, pitch: 0.68 },
-      { t: 0.74, dir: -side, rotY: side * 0.25, pitch: 0.52 },
-      { t: 0.85, dir: side, rotY: -side * 0.22, pitch: 0.42 },
+      { t: 0.42, dir: side, scale: 0.92, rotX: 0.18, rotY: -side * 0.18, rotZ: -side * 1.18 },
+      { t: 0.56, dir: -side, scale: 0.96, rotX: 0.22, rotY: side * 0.18, rotZ: side * 1.12 },
+      { t: 0.70, dir: side, scale: 1.08, rotX: 0.16, rotY: -side * 0.14, rotZ: -side * 1.28 },
+      { t: 0.82, dir: -side, scale: 0.92, rotX: 0.20, rotY: side * 0.20, rotZ: side * 1.04 },
+      { t: 0.87, dir: side, scale: 1.04, rotX: 0.14, rotY: -side * 0.16, rotZ: -side * 1.38 },
     ];
-    leafSpots.forEach((ls) => {
+    leafSpots.forEach((ls, idx) => {
       const pt = curve.getPoint(ls.t);
-      const lf = new THREE.Mesh(stemLeafGeo, matLeafDark);
-      lf.position.copy(pt);
-      lf.rotation.set(0.32, ls.rotY, ls.dir * ls.pitch + Math.PI * 0.1 * ls.dir);
+      const lf = new THREE.Mesh(idx % 2 === 0 ? sunLeafGeo : sunLeafSmGeo, idx === 2 || idx === 4 ? matLeafMid : matLeafDark);
+      lf.position.set(pt.x, pt.y, pt.z + 0.01);
+      lf.rotation.set(ls.rotX, ls.rotY, ls.rotZ);
+      lf.scale.setScalar(ls.scale);
       lf.castShadow = true;
       fg.add(lf);
     });
 
     const head = new THREE.Group();
-    const centerGeo = track(new THREE.SphereGeometry(0.114, 28, 18));
-    const center = new THREE.Mesh(centerGeo, matSunCenter);
-    center.scale.set(1, 1, 0.36);
+    // Sculpted planar-UV disc with sunken espresso pit & raised seed cushion ring
+    const center = new THREE.Mesh(sunDiscGeo, matSunCenter);
     head.add(center);
 
-    for (let ring = 0; ring < 2; ring++) {
-      const count = 20;
-      const mat = ring === 0 ? matSunPetal : matSunPetalInner;
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2 + ring * (Math.PI / count);
-        const pm = new THREE.Mesh(sunPetalGeo, mat);
-        pm.position.set(Math.cos(a) * 0.096, Math.sin(a) * 0.096, ring === 0 ? -0.008 : 0.004);
-        pm.rotation.z = a - Math.PI / 2;
-        pm.rotation.x = ring === 0 ? 0.14 : -0.04;
-        pm.scale.setScalar(ring === 0 ? 1.0 : 0.88);
-        pm.castShadow = true;
-        head.add(pm);
-      }
+    // Delicate 3D golden-amber pollen rim florets ONLY around the outer collar (rn 0.78..0.96)
+    const rimCount = 148;
+    const rimFlorets = new THREE.InstancedMesh(pollenRimGeo, pollenRimMat, rimCount);
+    const goldenAng = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < rimCount; i++) {
+      const rn = 0.77 + Math.sqrt((i + 0.5) / rimCount) * 0.19;
+      const rad = rn * sunDiscRadius;
+      const th = i * goldenAng * 1.7 + i * 0.13;
+      const dz = rn < 0.86 ? 0.031 : 0.022;
+      dummy.position.set(Math.cos(th) * rad, Math.sin(th) * rad, dz);
+      dummy.rotation.set(0, 0, th);
+      const sc = 0.78 + sunRng() * 0.48;
+      dummy.scale.set(sc, sc, sc * 1.25);
+      dummy.updateMatrix();
+      rimFlorets.setMatrixAt(i, dummy.matrix);
+      color.setHex(rn > 0.89 ? 0xffc624 : rn > 0.82 ? 0xd98412 : 0x733008);
+      rimFlorets.setColorAt(i, color);
+    }
+    rimFlorets.instanceMatrix.needsUpdate = true;
+    if (rimFlorets.instanceColor) rimFlorets.instanceColor.needsUpdate = true;
+    rimFlorets.computeBoundingSphere();
+    head.add(rimFlorets);
+
+    // Green calyx/sepal ring backing the bloom
+    for (let s = 0; s < 14; s++) {
+      const a = (s / 14) * Math.PI * 2;
+      const sp = new THREE.Mesh(sunSepalGeo, matCalyx);
+      sp.position.set(Math.cos(a) * 0.088, Math.sin(a) * 0.088, -0.022);
+      sp.rotation.z = a - Math.PI / 2;
+      sp.rotation.x = 0.38;
+      head.add(sp);
+    }
+
+    // Back petal ring (17 broad golden-amber petals overlapping tightly shoulder-to-shoulder)
+    const petalCount = 17;
+    for (let i = 0; i < petalCount; i++) {
+      const a = (i / petalCount) * Math.PI * 2 + (sunRng() - 0.5) * 0.04;
+      const pm = new THREE.Mesh(sunPetalBackGeo, matSunPetal);
+      pm.position.set(Math.cos(a) * 0.094, Math.sin(a) * 0.094, -0.004);
+      pm.rotation.z = a - Math.PI / 2 + (sunRng() - 0.5) * 0.04;
+      pm.rotation.x = 0.11 + (sunRng() - 0.5) * 0.05;
+      pm.scale.set(0.98 + sunRng() * 0.08, 0.96 + sunRng() * 0.1, 1);
+      pm.castShadow = true;
+      head.add(pm);
+    }
+
+    // Front petal ring (17 brighter sunlit yellow petals staggered cleanly in front)
+    for (let i = 0; i < petalCount; i++) {
+      const a = ((i + 0.5) / petalCount) * Math.PI * 2 + (sunRng() - 0.5) * 0.045;
+      const pm = new THREE.Mesh(sunPetalFrontGeo, matSunPetalInner);
+      pm.position.set(Math.cos(a) * 0.095, Math.sin(a) * 0.095, 0.007);
+      pm.rotation.z = a - Math.PI / 2 + (sunRng() - 0.5) * 0.045;
+      pm.rotation.x = -0.04 + (sunRng() - 0.5) * 0.06;
+      pm.scale.set(0.96 + sunRng() * 0.09, 0.94 + sunRng() * 0.11, 1);
+      pm.castShadow = true;
+      head.add(pm);
     }
 
     head.position.set(headX, headY, headZ);
-    head.rotation.set(-0.08, -side * 0.16, 0);
+    head.rotation.set(-0.07, -side * 0.14, 0);
     fg.add(head);
     group.add(fg);
   };
@@ -1177,14 +1553,28 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
   // =========================================================================
   // 8. Pink Cosmos (notched veined petals), White Daisies & Lush Fans
   // =========================================================================
-  const cosmosPetalGeo = track(createPetalGeometry(0.104, 0.056, 0.015, 0.016, true));
-  const daisyPetalGeo = track(createPetalGeometry(0.072, 0.023, 0.006, 0.009));
+  const cosmosPetalGeo = track(createPetalGeometry(0.106, 0.058, 0.015, 0.018, true));
+  const daisyPetalGeo = track(createPetalGeometry(0.074, 0.023, 0.007, 0.010));
+  const calyxCupGeo = track(new THREE.ConeGeometry(0.028, 0.026, 8));
+  const pollenDotGeo = track(new THREE.SphereGeometry(0.0042, 6, 5));
 
   const buildCosmos = (x: number, y: number, z: number, scale = 1, rotY = 0) => {
     const cg = new THREE.Group();
+    const cup = new THREE.Mesh(calyxCupGeo, matCalyx);
+    cup.rotation.x = -Math.PI / 2;
+    cup.position.z = -0.018;
+    cg.add(cup);
+
     const ctr = new THREE.Mesh(track(new THREE.SphereGeometry(0.036, 16, 12)), matCosmosCenter);
-    ctr.scale.set(1, 1, 0.5);
+    ctr.scale.set(1, 1, 0.52);
     cg.add(ctr);
+
+    for (let d = 0; d < 10; d++) {
+      const da = (d / 10) * Math.PI * 2;
+      const dot = new THREE.Mesh(pollenDotGeo, matPollenGold);
+      dot.position.set(Math.cos(da) * 0.024, Math.sin(da) * 0.024, 0.015);
+      cg.add(dot);
+    }
 
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -1203,16 +1593,30 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
 
   const buildDaisy = (x: number, y: number, z: number, scale = 1, rotY = 0) => {
     const dg = new THREE.Group();
-    const ctr = new THREE.Mesh(track(new THREE.SphereGeometry(0.025, 14, 10)), matCosmosCenter);
-    ctr.scale.set(1, 1, 0.5);
+    const cup = new THREE.Mesh(calyxCupGeo, matCalyx);
+    cup.scale.setScalar(0.75);
+    cup.rotation.x = -Math.PI / 2;
+    cup.position.z = -0.014;
+    dg.add(cup);
+
+    const ctr = new THREE.Mesh(track(new THREE.SphereGeometry(0.026, 14, 10)), matCosmosCenter);
+    ctr.scale.set(1, 1, 0.54);
     dg.add(ctr);
 
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
+    for (let d = 0; d < 8; d++) {
+      const da = (d / 8) * Math.PI * 2;
+      const dot = new THREE.Mesh(pollenDotGeo, matPollenGold);
+      dot.scale.setScalar(0.76);
+      dot.position.set(Math.cos(da) * 0.016, Math.sin(da) * 0.016, 0.011);
+      dg.add(dot);
+    }
+
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
       const pm = new THREE.Mesh(daisyPetalGeo, matDaisyWhite);
-      pm.position.set(Math.cos(a) * 0.015, Math.sin(a) * 0.015, -0.002);
+      pm.position.set(Math.cos(a) * 0.015, Math.sin(a) * 0.015, i % 2 === 0 ? -0.003 : 0.001);
       pm.rotation.z = a - Math.PI / 2;
-      pm.rotation.x = 0.14;
+      pm.rotation.x = i % 2 === 0 ? 0.16 : 0.09;
       dg.add(pm);
     }
     dg.position.set(x, y, z);
@@ -1267,12 +1671,12 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
     { x: cx - 0.58, y: -0.52, z: -0.14, side: -1 },
     { x: cx + 0.56, y: -0.50, z: -0.12, side: 1 },
   ].forEach((fd) => {
-    for (let i = 0; i < 14; i++) {
-      const a = fd.side * (0.2 + (i / 13) * 1.25);
+    for (let i = 0; i < 18; i++) {
+      const a = fd.side * (0.16 + (i / 17) * 1.32);
       const lf = new THREE.Mesh(stemLeafGeo, i % 2 === 0 ? matLeafDark : matLeafMid);
-      lf.position.set(fd.x + fd.side * (rng() * 0.09), fd.y + (rng() - 0.25) * 0.18, fd.z + rng() * 0.06);
-      lf.rotation.set(0.2 + rng() * 0.25, -fd.side * 0.3, -a);
-      lf.scale.setScalar(0.8 + rng() * 0.55);
+      lf.position.set(fd.x + fd.side * (rng() * 0.095), fd.y + (rng() - 0.25) * 0.19, fd.z + rng() * 0.065);
+      lf.rotation.set(0.2 + rng() * 0.26, -fd.side * 0.3, -a);
+      lf.scale.setScalar(0.78 + rng() * 0.58);
       group.add(lf);
     }
   });
@@ -1280,31 +1684,33 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
   // =========================================================================
   // 9. Silky Instanced Red Bottlebrush Plumes & Dense Fern Fronds
   // =========================================================================
-  const frondLeafletGeo = track(createLeafGeometry(0.115, 0.026, 0.015));
-  const bristleGeo = track(new THREE.CylinderGeometry(0.0022, 0.0036, 0.095, 4));
-  const bristleMat = track(new THREE.MeshStandardMaterial({ roughness: 0.58 }));
+  const frondLeafletGeo = track(createLeafGeometry(0.118, 0.027, 0.016));
+  const bristleGeo = track(new THREE.CylinderGeometry(0.0020, 0.0036, 0.098, 4));
+  const bristleMat = track(new THREE.MeshStandardMaterial({ roughness: 0.58, envMapIntensity: 0.45 }));
+  const antherGeo = track(new THREE.SphereGeometry(0.0032, 5, 4));
   const bristleTransforms: Array<{ pos: THREE.Vector3; rot: THREE.Euler; scale: number; hex: number }> = [];
+  const antherPositions: THREE.Vector3[] = [];
 
   const buildTopSpray = (side: -1 | 1) => {
     const sg = new THREE.Group();
-    const ox = cx + side * 0.64;
+    const ox = cx + side * 0.61;
     const oy = 0.72;
-    // Recessed cleanly behind the BEE GARDEN curved arch board (front Z ~ -0.249)
-    const oz = -0.39;
+    // Tucked just behind the BEE GARDEN curved arch board so plumes radiate right around the outer rim
+    const oz = -0.35;
 
-    // 7 arching emerald fern fronds with 13 pairs of leaflets each
-    const frondAngles = [0.08, 0.42, 0.78, 1.16, 1.54, 1.94, 2.34];
+    // 8 arching emerald fern fronds with 15 pairs of leaflets each
+    const frondAngles = [0.06, 0.36, 0.68, 1.02, 1.38, 1.72, 2.06, 2.38];
     frondAngles.forEach((ang, idx) => {
-      const len = 0.38 + (idx % 2) * 0.09;
+      const len = 0.39 + (idx % 2) * 0.095;
       const curve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(side * Math.sin(ang) * len * 0.55, Math.cos(ang) * len * 0.55 + 0.07, 0.015),
-        new THREE.Vector3(side * Math.sin(ang) * len, Math.cos(ang) * len - 0.08, 0.03),
+        new THREE.Vector3(side * Math.sin(ang) * len * 0.55, Math.cos(ang) * len * 0.55 + 0.07, 0.022),
+        new THREE.Vector3(side * Math.sin(ang) * len, Math.cos(ang) * len - 0.085, 0.042),
       ]);
       sg.add(new THREE.Mesh(track(new THREE.TubeGeometry(curve, 12, 0.006, 5, false)), matStem));
 
-      for (let k = 2; k <= 14; k++) {
-        const t = k / 15;
+      for (let k = 2; k <= 16; k++) {
+        const t = k / 17;
         const p = curve.getPoint(t);
         const sc = (1 - t * 0.52) * 0.88;
         [-1, 1].forEach((lr) => {
@@ -1317,31 +1723,32 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
       }
     });
 
-    // 7 drooping velvety crimson bottlebrush plumes built with InstancedMesh filaments
-    const plumeAngles = [0.65, 0.95, 1.25, 1.56, 1.85, 2.1, 2.36];
+    // 8 drooping velvety crimson bottlebrush plumes with dense filaments & golden anther tips
+    const plumeAngles = [0.58, 0.84, 1.12, 1.40, 1.68, 1.94, 2.18, 2.40];
     plumeAngles.forEach((ang, pIdx) => {
-      const len = 0.33 + (pIdx % 2) * 0.07;
+      const len = 0.34 + (pIdx % 2) * 0.075;
       const curve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(side * 0.03, -0.02, 0.02),
-        new THREE.Vector3(side * Math.sin(ang) * len * 0.58, Math.cos(ang) * len * 0.58 + 0.02, 0.045),
-        new THREE.Vector3(side * Math.sin(ang) * len, Math.cos(ang) * len - 0.11, 0.06),
+        new THREE.Vector3(side * Math.sin(ang) * len * 0.58, Math.cos(ang) * len * 0.58 + 0.02, 0.055),
+        new THREE.Vector3(side * Math.sin(ang) * len, Math.cos(ang) * len - 0.115, 0.078),
       ]);
       sg.add(new THREE.Mesh(track(new THREE.TubeGeometry(curve, 10, 0.006, 5, false)), matStem));
 
-      for (let s = 3; s <= 22; s++) {
-        const t = s / 23;
+      for (let s = 3; s <= 24; s++) {
+        const t = s / 25;
         const p = curve.getPoint(t);
-        const radScale = Math.sin(t * Math.PI) * 0.95 + 0.25;
-        for (let b = 0; b < 9; b++) {
-          const ba = (b / 9) * Math.PI * 2 + s * 0.72;
+        const radScale = Math.sin(t * Math.PI) * 0.98 + 0.24;
+        for (let b = 0; b < 11; b++) {
+          const ba = (b / 11) * Math.PI * 2 + s * 0.72;
           const worldP = new THREE.Vector3(p.x + ox, p.y + oy, p.z + oz);
-          const hex = b % 3 === 0 ? 0xe60d1c : b % 3 === 1 ? 0xff2b38 : 0xad0c16;
-          bristleTransforms.push({
-            pos: worldP,
-            rot: new THREE.Euler(Math.cos(ba) * 1.2, 0, Math.sin(ba) * 1.2),
-            scale: radScale * (0.72 + rng() * 0.24),
-            hex,
-          });
+          const hex = b % 3 === 0 ? 0xd61020 : b % 3 === 1 ? 0xf22836 : 0x990812;
+          const rot = new THREE.Euler(Math.cos(ba) * 1.22, 0, Math.sin(ba) * 1.22);
+          const sc = radScale * (0.74 + rng() * 0.25);
+          bristleTransforms.push({ pos: worldP, rot, scale: sc, hex });
+          if (b % 4 === 0 && s % 2 === 0) {
+            const tipOffset = new THREE.Vector3(0, 0.048 * sc, 0).applyEuler(rot);
+            antherPositions.push(worldP.clone().add(tipOffset));
+          }
         }
       }
     });
@@ -1356,7 +1763,7 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
   bristleTransforms.forEach((bt, i) => {
     dummy.position.copy(bt.pos);
     dummy.rotation.copy(bt.rot);
-    dummy.scale.set(0.9, bt.scale, 0.9);
+    dummy.scale.set(0.92, bt.scale, 0.92);
     dummy.updateMatrix();
     bristles.setMatrixAt(i, dummy.matrix);
     color.setHex(bt.hex);
@@ -1367,56 +1774,94 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
   bristles.computeBoundingSphere();
   group.add(bristles);
 
+  const anthers = new THREE.InstancedMesh(antherGeo, matPollenGold, antherPositions.length);
+  antherPositions.forEach((ap, i) => {
+    dummy.position.copy(ap);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(0.85 + rng() * 0.35);
+    dummy.updateMatrix();
+    anthers.setMatrixAt(i, dummy.matrix);
+  });
+  anthers.instanceMatrix.needsUpdate = true;
+  anthers.computeBoundingSphere();
+  group.add(anthers);
+
   // =========================================================================
   // 10. Showpiece 3D Insects (exact client photo placements!)
   // =========================================================================
-  const legGeo = track(new THREE.CylinderGeometry(0.0028, 0.0018, 0.056, 5));
+  const legGeo = track(new THREE.CylinderGeometry(0.0028, 0.0018, 0.036, 5));
+  const tibiaGeo = track(new THREE.CylinderGeometry(0.0018, 0.0011, 0.034, 5));
+  const addJointedLeg = (parent: THREE.Group, lx: number, ly: number, lz: number, side: number, scale = 1, splay = 0.72) => {
+    const legGroup = new THREE.Group();
+    const femur = new THREE.Mesh(legGeo, matBlackGloss);
+    femur.position.set(0, 0, side * 0.012);
+    femur.rotation.x = side * (Math.PI * 0.36);
+    const tibia = new THREE.Mesh(tibiaGeo, matBlackGloss);
+    tibia.position.set(0, -0.016, side * 0.028);
+    tibia.rotation.x = side * (Math.PI * 0.12 * splay);
+    legGroup.add(femur, tibia);
+    legGroup.position.set(lx, ly, lz);
+    legGroup.scale.setScalar(scale);
+    parent.add(legGroup);
+  };
 
   // 10a. Honeybee on front-left boulder (#0)
   const bee = new THREE.Group();
-  const abd = new THREE.Mesh(track(new THREE.SphereGeometry(0.044, 18, 14)), matBeeYellow);
-  abd.scale.set(1.42, 0.9, 0.9);
+  const abd = new THREE.Mesh(track(new THREE.SphereGeometry(0.044, 20, 14)), matBeeYellow);
+  abd.scale.set(1.44, 0.9, 0.9);
   abd.position.set(-0.048, 0.042, 0);
   abd.castShadow = true;
   bee.add(abd);
 
-  const stripeGeo = track(new THREE.TorusGeometry(0.036, 0.008, 8, 20));
-  [-0.022, -0.046, -0.072, -0.094].forEach((sx, i) => {
+  const stripeGeo = track(new THREE.TorusGeometry(0.0365, 0.0082, 8, 22));
+  [-0.020, -0.044, -0.070, -0.094].forEach((sx, i) => {
     const st = new THREE.Mesh(stripeGeo, matBlackMatte);
     st.rotation.y = Math.PI / 2;
     st.position.set(sx, 0.042, 0);
-    st.scale.setScalar(i === 3 ? 0.58 : i === 2 ? 0.8 : i === 0 ? 0.92 : 1.0);
+    st.scale.setScalar(i === 3 ? 0.56 : i === 2 ? 0.80 : i === 0 ? 0.92 : 1.0);
     bee.add(st);
   });
+  const abdTip = new THREE.Mesh(track(new THREE.ConeGeometry(0.018, 0.028, 12)), matBlackGloss);
+  abdTip.rotation.z = Math.PI / 2;
+  abdTip.position.set(-0.112, 0.041, 0);
+  bee.add(abdTip);
 
-  const thoraxCollar = new THREE.Mesh(track(new THREE.SphereGeometry(0.031, 16, 12)), matBeeYellow);
-  thoraxCollar.position.set(0.015, 0.047, 0);
-  thoraxCollar.scale.set(0.95, 0.95, 0.95);
+  const thoraxCollar = new THREE.Mesh(track(new THREE.SphereGeometry(0.032, 16, 12)), matBeeYellow);
+  thoraxCollar.position.set(0.014, 0.047, 0);
+  thoraxCollar.scale.set(0.95, 0.98, 0.98);
   bee.add(thoraxCollar);
 
   const thorax = new THREE.Mesh(track(new THREE.SphereGeometry(0.028, 14, 12)), matBlackMatte);
-  thorax.position.set(0.03, 0.048, 0);
+  thorax.position.set(0.031, 0.048, 0);
   bee.add(thorax);
 
-  const head = new THREE.Mesh(track(new THREE.SphereGeometry(0.022, 14, 10)), matBlackGloss);
-  head.position.set(0.06, 0.045, 0);
+  const head = new THREE.Mesh(track(new THREE.SphereGeometry(0.022, 16, 12)), matBlackGloss);
+  head.position.set(0.060, 0.045, 0);
   bee.add(head);
 
-  // Antennae
-  const antGeo = track(new THREE.CylinderGeometry(0.0018, 0.0012, 0.034, 4));
+  const eyeGeo = track(new THREE.SphereGeometry(0.009, 10, 8));
+  [-1, 1].forEach((lr) => {
+    const eye = new THREE.Mesh(eyeGeo, matBlackGloss);
+    eye.scale.set(0.85, 1.35, 0.68);
+    eye.position.set(0.068, 0.049, lr * 0.015);
+    bee.add(eye);
+  });
+
+  // Curved Antennae
+  const antGeo = track(new THREE.CylinderGeometry(0.0018, 0.0011, 0.036, 5));
   [-1, 1].forEach((lr) => {
     const ant = new THREE.Mesh(antGeo, matBlackGloss);
-    ant.position.set(0.078, 0.058, lr * 0.012);
+    ant.position.set(0.078, 0.059, lr * 0.012);
     ant.rotation.set(lr * 0.45, 0, -0.78);
     bee.add(ant);
   });
 
-  // 4 veined translucent wings
-  const wingGeoFore = track(new THREE.PlaneGeometry(0.115, 0.058));
-  const wingGeoHind = track(new THREE.PlaneGeometry(0.082, 0.042));
+  // 4 veined cambered translucent wings
+  const wingGeoFore = track(createCamberedWingGeometry(0.118, 0.06, 0.008, 0.004));
+  const wingGeoHind = track(createCamberedWingGeometry(0.084, 0.044, 0.006, 0.003));
   [-1, 1].forEach((lr) => {
     const w1 = new THREE.Mesh(wingGeoFore, matBeeWing);
-    w1.position.set(-0.006, 0.082, lr * 0.022);
+    w1.position.set(-0.006, 0.083, lr * 0.022);
     w1.rotation.set(lr * 0.42, lr * 0.25 + Math.PI, 0.42);
     bee.add(w1);
 
@@ -1427,12 +1872,7 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
   });
 
   [-0.016, 0.012, 0.038].forEach((lx) => {
-    [-1, 1].forEach((lr) => {
-      const leg = new THREE.Mesh(legGeo, matBlackGloss);
-      leg.position.set(lx, 0.022, lr * 0.033);
-      leg.rotation.x = lr * 0.78;
-      bee.add(leg);
-    });
+    [-1, 1].forEach((lr) => addJointedLeg(bee, lx, 0.031, lr * 0.024, lr, 1.0, 0.72));
   });
 
   bee.position.set(rockDefs[0].x + 0.01, rockTopY[0] - 0.004, rockDefs[0].z + 0.01);
@@ -1444,30 +1884,41 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
   const buildLadybug = (px: number, py: number, pz: number, rotY: number, scale = 1) => {
     const lb = new THREE.Group();
     const shell = new THREE.Mesh(
-      track(new THREE.SphereGeometry(0.046, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2)),
+      track(new THREE.SphereGeometry(0.046, 22, 16, 0, Math.PI * 2, 0, Math.PI / 2)),
       matLadybugRed
     );
     shell.scale.set(1.24, 0.92, 1.0);
     shell.castShadow = true;
     lb.add(shell);
 
-    const lbHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.022, 14, 10)), matBlackGloss);
-    lbHead.position.set(0.048, 0.013, 0);
+    const pronotum = new THREE.Mesh(track(new THREE.SphereGeometry(0.027, 16, 12)), matBlackGloss);
+    pronotum.scale.set(0.88, 0.78, 1.08);
+    pronotum.position.set(0.043, 0.016, 0);
+    lb.add(pronotum);
+
+    const lbHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.016, 12, 10)), matBlackGloss);
+    lbHead.position.set(0.060, 0.012, 0);
     lb.add(lbHead);
 
-    // Classic white pronotum cheek spots
-    const cheekGeo = track(new THREE.SphereGeometry(0.0055, 8, 8));
+    // Classic white pronotum cheek spots + tiny antennae
+    const cheekGeo = track(new THREE.SphereGeometry(0.006, 8, 8));
     [-1, 1].forEach((lr) => {
       const ch = new THREE.Mesh(cheekGeo, matDaisyWhite);
-      ch.position.set(0.052, 0.022, lr * 0.014);
+      ch.position.set(0.052, 0.023, lr * 0.016);
       lb.add(ch);
+
+      const lbAnt = new THREE.Mesh(tibiaGeo, matBlackGloss);
+      lbAnt.scale.setScalar(0.55);
+      lbAnt.position.set(0.072, 0.017, lr * 0.009);
+      lbAnt.rotation.set(lr * 0.42, 0, -1.1);
+      lb.add(lbAnt);
     });
 
-    const seam = new THREE.Mesh(track(new THREE.BoxGeometry(0.106, 0.008, 0.005)), matBlackGloss);
-    seam.position.set(0, 0.04, 0);
+    const seam = new THREE.Mesh(track(new THREE.BoxGeometry(0.106, 0.008, 0.0045)), matBlackGloss);
+    seam.position.set(0, 0.0405, 0);
     lb.add(seam);
 
-    const spotGeo = track(new THREE.SphereGeometry(0.0095, 8, 8));
+    const spotGeo = track(new THREE.SphereGeometry(0.0095, 10, 8));
     [
       [-0.02, 0.034, 0.02],
       [-0.02, 0.034, -0.02],
@@ -1483,13 +1934,7 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
     });
 
     [-0.02, 0.004, 0.028].forEach((lx) => {
-      [-1, 1].forEach((lr) => {
-        const leg = new THREE.Mesh(legGeo, matBlackGloss);
-        leg.scale.setScalar(0.55);
-        leg.position.set(lx, 0.008, lr * 0.042);
-        leg.rotation.x = lr * 1.15;
-        lb.add(leg);
-      });
+      [-1, 1].forEach((lr) => addJointedLeg(lb, lx, 0.016, lr * 0.03, lr, 0.62, 1.05));
     });
 
     lb.position.set(px, py, pz);
@@ -1502,48 +1947,70 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
 
   // 10c. Iridescent Emerald Beetle (front-right inner boulder)
   const beetle = new THREE.Group();
-  const btBody = new THREE.Mesh(track(new THREE.SphereGeometry(0.043, 20, 14)), matBeetleGreen);
+  const btBody = new THREE.Mesh(track(new THREE.SphereGeometry(0.044, 22, 16)), matBeetleGreen);
   btBody.scale.set(1.48, 0.64, 0.86);
   btBody.position.y = 0.025;
   btBody.castShadow = true;
   beetle.add(btBody);
 
-  const btHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.019, 12, 10)), matBeetleGreen);
-  btHead.position.set(-0.056, 0.021, 0);
+  const btPronotum = new THREE.Mesh(track(new THREE.SphereGeometry(0.027, 16, 12)), matBeetleGreen);
+  btPronotum.scale.set(1.02, 0.68, 0.94);
+  btPronotum.position.set(-0.042, 0.026, 0);
+  beetle.add(btPronotum);
+
+  const btHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.017, 12, 10)), matBeetleGreen);
+  btHead.position.set(-0.062, 0.022, 0);
   beetle.add(btHead);
 
-  const btSeam = new THREE.Mesh(track(new THREE.BoxGeometry(0.095, 0.005, 0.004)), matBlackGloss);
-  btSeam.position.set(0.008, 0.052, 0);
+  const btSeam = new THREE.Mesh(track(new THREE.BoxGeometry(0.088, 0.005, 0.0038)), matBlackGloss);
+  btSeam.position.set(0.014, 0.0525, 0);
   beetle.add(btSeam);
 
+  [-1, 1].forEach((lr) => {
+    const btAnt = new THREE.Mesh(antGeo, matBlackGloss);
+    btAnt.scale.setScalar(0.85);
+    btAnt.position.set(-0.078, 0.028, lr * 0.013);
+    btAnt.rotation.set(lr * 0.5, 0, 1.05);
+    beetle.add(btAnt);
+  });
+
   [-0.024, 0, 0.024].forEach((lx) => {
-    [-1, 1].forEach((lr) => {
-      const leg = new THREE.Mesh(legGeo, matBlackGloss);
-      leg.position.set(lx, 0.014, lr * 0.032);
-      leg.rotation.x = lr * 1.05;
-      beetle.add(leg);
-    });
+    [-1, 1].forEach((lr) => addJointedLeg(beetle, lx, 0.022, lr * 0.024, lr, 0.85, 0.95));
   });
   beetle.position.set(rockDefs[3].x - 0.01, rockTopY[3] - 0.002, rockDefs[3].z + 0.01);
   beetle.rotation.y = -0.32;
   beetle.scale.setScalar(1.24);
   group.add(beetle);
 
-  // 10d. Monarch Butterfly (4 distinct curved forewings & hindwings!)
+  // 10d. Monarch Butterfly (4 cambered 3D curved forewings & hindwings!)
   const butterfly = new THREE.Group();
-  const bfBody = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.0085, 0.092, 6, 8)), matBlackGloss);
+  const bfBody = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.0085, 0.094, 6, 10)), matBlackGloss);
   bfBody.rotation.z = 0.3;
   butterfly.add(bfBody);
 
-  [-1, 1].forEach((lr) => {
-    const ant = new THREE.Mesh(antGeo, matBlackGloss);
-    ant.position.set(-0.012 + lr * 0.009, 0.056, 0.008);
-    ant.rotation.set(0.3, 0, -lr * 0.45);
-    butterfly.add(ant);
+  // Subtle white thorax/abdomen side-dots matching monarch detail
+  const dotTinyGeo = track(new THREE.SphereGeometry(0.0024, 6, 5));
+  [-0.02, -0.004, 0.012, 0.026].forEach((dy) => {
+    [-1, 1].forEach((lr) => {
+      const sd = new THREE.Mesh(dotTinyGeo, matDaisyWhite);
+      sd.position.set(-dy * 0.28, dy, lr * 0.0078);
+      butterfly.add(sd);
+    });
   });
 
-  const foreGeo = track(new THREE.PlaneGeometry(0.14, 0.135));
-  const hindGeo = track(new THREE.PlaneGeometry(0.11, 0.11));
+  const clubGeo = track(new THREE.SphereGeometry(0.0032, 6, 5));
+  [-1, 1].forEach((lr) => {
+    const ant = new THREE.Mesh(antGeo, matBlackGloss);
+    ant.position.set(-0.013 + lr * 0.009, 0.058, 0.008);
+    ant.rotation.set(0.3, 0, -lr * 0.45);
+    butterfly.add(ant);
+    const club = new THREE.Mesh(clubGeo, matBlackGloss);
+    club.position.set(-0.013 + lr * 0.017, 0.074, 0.013);
+    butterfly.add(club);
+  });
+
+  const foreGeo = track(createCamberedWingGeometry(0.144, 0.138, 0.014, 0.012));
+  const hindGeo = track(createCamberedWingGeometry(0.114, 0.112, 0.010, 0.008));
 
   // Right pair
   const fwR = new THREE.Mesh(foreGeo, matMonarchFore);

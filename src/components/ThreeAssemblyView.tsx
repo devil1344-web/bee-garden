@@ -23,9 +23,9 @@ interface ThreeAssemblyViewProps {
 }
 
 /**
- * Re-grades a GLB texture into a sharper, richer darkened golden-yellow matching
- * the refined bee comb palette while preserving non-yellow hues (green leaves,
- * flowers, dark accents) on detailed front textures.
+ * Smoothly grades a GLB texture into a clean, neat golden honey-yellow matching
+ * the refined bee comb and signboard while using smooth soft masks so greens,
+ * flowers, dark accents, and wood edges stay crisp with zero jagged fringes.
  */
 function createDarkenedYellowTexture(
   srcTex: THREE.Texture,
@@ -46,37 +46,54 @@ function createDarkenedYellowTexture(
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = imgData.data;
 
+    const smoothstep = (e0: number, e1: number, x: number): number => {
+      const t = Math.max(0, Math.min(1, (x - e0) / Math.max(1e-5, e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    const clampByte = (v: number): number => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
+
+    // Unified master darkened golden-yellow target: #c9910c = RGB(201, 145, 12)
+    // Shared across BOTH Front_Detailed (front wall, hinges, trim) AND
+    // Sides_Top_Bottom / Rear (floor plank, sides, top, rear) so zero mismatch appears.
+    const TARGET_R = 201;
+    const TARGET_G = 145;
+    const TARGET_B = 12;
+    const REF_LUM = 161;
+
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i];
       const g = d[i + 1];
       const b = d[i + 2];
 
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const factor = Math.max(0.42, Math.min(1.12, 1.0 + ((lum - REF_LUM) / 255) * 0.72));
+
+      const yr = TARGET_R * factor;
+      const yg = TARGET_G * factor;
+      const yb = TARGET_B * factor;
+
       if (isPlainPlywood) {
-        // Pure plywood wood-grain panels -> rich darkened golden-yellow
-        d[i] = Math.min(255, Math.round(r * 0.86));
-        d[i + 1] = Math.min(255, Math.round(g * 0.63));
-        d[i + 2] = Math.min(255, Math.round(b * 0.14));
+        d[i] = clampByte(yr);
+        d[i + 1] = clampByte(yg);
+        d[i + 2] = clampByte(yb);
       } else {
-        // Selective golden-yellow deepening on Front_Detailed so greens/flowers stay clean
-        const warmth = Math.min(
-          1,
-          Math.max(0, (r - Math.max(g * 0.94, b * 1.15)) / 52)
-        );
-        const lumGate = Math.min(1, Math.max(0, (r - 65) / 60));
-        const isYellowish = g > b * 1.12 && r >= g * 0.95 ? 1 : 0;
-        const w = Math.max(warmth * 0.85, isYellowish * 0.95) * lumGate;
+        // Keep genuine dark recesses, chrome/silver hardware, and true green trim clean.
+        // Do NOT exclude reddish wood grain — front GLB wood is 97%+ warm yellow-orange.
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const sat = maxC - minC;
 
-        const yr = r * 0.86;
-        const yg = g * 0.64;
-        const yb = b * 0.18;
+        const darkMask = 1 - smoothstep(32, 68, lum);
+        const neutralMask = 1 - smoothstep(18, 36, sat);
+        const greenMask = smoothstep(6, 20, g - r);
 
-        const nr = r * 0.92;
-        const ng = g * 0.92;
-        const nb = b * 0.90;
+        const preserve = Math.min(1, Math.max(darkMask, neutralMask, greenMask));
+        const w = 1 - preserve;
 
-        d[i] = Math.min(255, Math.round(nr + (yr - nr) * w));
-        d[i + 1] = Math.min(255, Math.round(ng + (yg - ng) * w));
-        d[i + 2] = Math.min(255, Math.round(nb + (yb - nb) * w));
+        d[i] = clampByte(r + (yr - r) * w);
+        d[i + 1] = clampByte(g + (yg - g) * w);
+        d[i + 2] = clampByte(b + (yb - b) * w);
       }
     }
 
@@ -94,6 +111,45 @@ function createDarkenedYellowTexture(
     return out;
   } catch {
     return null;
+  }
+}
+
+function createContactShadowTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size * 0.48);
+  grad.addColorStop(0.0, 'rgba(38, 28, 16, 0.34)');
+  grad.addColorStop(0.55, 'rgba(38, 28, 16, 0.14)');
+  grad.addColorStop(1.0, 'rgba(38, 28, 16, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+let cachedIsSoftwareGl: boolean | null = null;
+function detectSoftwareGl(): boolean {
+  if (cachedIsSoftwareGl !== null) return cachedIsSoftwareGl;
+  try {
+    const probeCanvas = document.createElement('canvas');
+    const gl = probeCanvas.getContext('webgl2');
+    if (!gl) {
+      cachedIsSoftwareGl = true;
+      return true;
+    }
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param) || '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    cachedIsSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    return cachedIsSoftwareGl;
+  } catch {
+    cachedIsSoftwareGl = true;
+    return true;
   }
 }
 
@@ -124,43 +180,60 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
   const [glbBaseScale, setGlbBaseScale] = useState(1);
 
   const triggerRenderRef = useRef<(() => void) | null>(null);
+  const isMountedRef = useRef(true);
 
-  const disposeObject3D = (obj: THREE.Object3D) => {
-    obj.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        const mesh = child as THREE.Mesh;
-        mesh.geometry?.dispose();
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        mats.forEach((m) => {
-          if (!m) return;
-          const std = m as THREE.MeshStandardMaterial;
-          std.map?.dispose();
-          std.normalMap?.dispose();
-          std.roughnessMap?.dispose();
-          std.metalnessMap?.dispose();
-          std.emissiveMap?.dispose();
-          m.dispose();
-        });
-      }
-    });
-  };
-
-  const clearGlbModel = () => {
+  const detachAndDisposeAddons = () => {
+    const glbObj = glbObjectRef.current;
     if (signRef.current) {
+      signRef.current.group.parent?.remove(signRef.current.group);
       signRef.current.dispose();
       signRef.current = null;
     }
     if (combRef.current) {
+      combRef.current.group.parent?.remove(combRef.current.group);
       combRef.current.dispose();
       combRef.current = null;
     }
     if (decorRef.current) {
+      decorRef.current.group.parent?.remove(decorRef.current.group);
       decorRef.current.dispose();
       decorRef.current = null;
     }
-    if (glbObjectRef.current && glbGroupRef.current) {
-      glbGroupRef.current.remove(glbObjectRef.current);
-      disposeObject3D(glbObjectRef.current);
+    return glbObj;
+  };
+
+  const disposeObject3D = (obj: THREE.Object3D) => {
+    const geos = new Set<THREE.BufferGeometry>();
+    const mats = new Set<THREE.Material>();
+    const texs = new Set<THREE.Texture>();
+    obj.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        if (mesh.geometry) geos.add(mesh.geometry);
+        const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        list.forEach((m) => {
+          if (!m) return;
+          mats.add(m);
+          const std = m as THREE.MeshStandardMaterial;
+          if (std.map) texs.add(std.map);
+          if (std.normalMap) texs.add(std.normalMap);
+          if (std.roughnessMap) texs.add(std.roughnessMap);
+          if (std.metalnessMap) texs.add(std.metalnessMap);
+          if (std.emissiveMap) texs.add(std.emissiveMap);
+          if (std.bumpMap) texs.add(std.bumpMap);
+        });
+      }
+    });
+    texs.forEach((t) => t.dispose());
+    mats.forEach((m) => m.dispose());
+    geos.forEach((g) => g.dispose());
+  };
+
+  const clearGlbModel = () => {
+    const glbObj = detachAndDisposeAddons();
+    if (glbObj && glbGroupRef.current) {
+      glbGroupRef.current.remove(glbObj);
+      disposeObject3D(glbObj);
       glbObjectRef.current = null;
     }
     if (glbBlobUrlRef.current) {
@@ -216,9 +289,10 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     setGlbLoading(true);
     setGlbError(null);
 
-    if (glbObjectRef.current) {
-      group.remove(glbObjectRef.current);
-      disposeObject3D(glbObjectRef.current);
+    const prevObj = detachAndDisposeAddons();
+    if (prevObj) {
+      group.remove(prevObj);
+      disposeObject3D(prevObj);
       glbObjectRef.current = null;
     }
     if (glbBlobUrlRef.current) {
@@ -232,7 +306,7 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     loader.load(
       url,
       (gltf) => {
-        if (glbBlobUrlRef.current !== url) return;
+        if (!isMountedRef.current || glbBlobUrlRef.current !== url) return;
         const model = gltf.scene;
         const box = new THREE.Box3().setFromObject(model);
         const size = new THREE.Vector3();
@@ -257,13 +331,14 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
 
             if (isFront || isSides) {
               isBeeGardenModel = true;
-              // Strip holed/overlapping GLB triangles from the BEE GARDEN arch sign zone
-              // before recomputing normals so plain plywood cannot poke through the lettering.
+              // Strip holed/overlapping GLB triangles and protruding left/right wing ears
+              // from the BEE GARDEN arch sign zone so ONE clean arch board renders seamlessly.
               removeOverlappingSignTriangles(mesh, true);
               // Strip old muddy/low-poly beehive triangles strictly forward of the booth wall
               // so the refined 3D honey-gold bee comb renders cleanly with zero Z-fighting.
               removeOverlappingCombTriangles(mesh);
             } else if (/Rear_Plain/i.test(name)) {
+              removeOverlappingSignTriangles(mesh, true);
               removeOverlappingCombTriangles(mesh);
             }
 
@@ -293,22 +368,24 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
                   std.map.anisotropy = maxAnisoRef.current;
                   std.map.needsUpdate = true;
                   if (isBackOrSide || isFront) {
-                    std.color.setHex(0xdca83c);
+                    std.color.setHex(0xc9910c);
                   }
                 }
               } else if (isBackOrSide || isFront) {
-                std.color.setHex(0xc98b18);
+                std.color.setHex(0xc9910c);
               }
               if (isFront) {
-                std.roughness = 0.74;
-                std.envMapIntensity = 0.48;
+                std.roughness = 0.72;
+                std.metalness = 0.02;
+                std.envMapIntensity = 0.42;
                 m.polygonOffset = true;
                 m.polygonOffsetFactor = -2;
                 m.polygonOffsetUnits = -4;
                 m.needsUpdate = true;
               } else if (isBackOrSide) {
-                std.roughness = 0.84;
-                std.envMapIntensity = 0.48;
+                std.roughness = 0.72;
+                std.metalness = 0.02;
+                std.envMapIntensity = 0.42;
                 m.polygonOffset = true;
                 m.polygonOffsetFactor = 2;
                 m.polygonOffsetUnits = 4;
@@ -329,7 +406,22 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
             }
           }
         });
-        replacedOriginals.forEach((tex) => tex.dispose());
+        // Only dispose original GLB textures that are no longer bound by any material on the model.
+        const stillUsedMaps = new Set<THREE.Texture>();
+        model.traverse((node) => {
+          if ((node as THREE.Mesh).isMesh) {
+            const list = Array.isArray((node as THREE.Mesh).material)
+              ? ((node as THREE.Mesh).material as THREE.Material[])
+              : [(node as THREE.Mesh).material as THREE.Material];
+            list.forEach((m) => {
+              const std = m as THREE.MeshStandardMaterial | undefined;
+              if (std?.map) stillUsedMaps.add(std.map);
+            });
+          }
+        });
+        replacedOriginals.forEach((tex) => {
+          if (!stillUsedMaps.has(tex)) tex.dispose();
+        });
 
         const wrapper = new THREE.Group();
         wrapper.add(model);
@@ -414,22 +506,17 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     const container = mountRef.current;
     if (!container) return;
 
-    const isSoftwareGl = (() => {
-      const gl = document.createElement('canvas').getContext('webgl2');
-      if (!gl) return true;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param));
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    })();
+    isMountedRef.current = true;
+    let disposed = false;
+
+    const isSoftwareGl = detectSoftwareGl();
 
     const width = container.clientWidth || 960;
     const height = container.clientHeight || 640;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xfafaf8);
-    scene.fog = new THREE.Fog(0xfafaf8, 8.5, 20);
+    scene.background = new THREE.Color(0xf6f5f1);
+    scene.fog = new THREE.Fog(0xf6f5f1, 8.5, 20);
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.05, 40);
     camera.position.set(0.18, 1.0, 3.35);
@@ -438,14 +525,15 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
       antialias: !isSoftwareGl,
       powerPreference: 'high-performance',
     });
-    maxAnisoRef.current = renderer.capabilities.getMaxAnisotropy();
+    maxAnisoRef.current = Math.max(1, renderer.capabilities.getMaxAnisotropy());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.94;
+    renderer.toneMappingExposure = 0.96;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCFSoftShadowMap was removed in Three.js r187; use PCFShadowMap.
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const canvas = renderer.domElement;
     canvas.style.width = '100%';
@@ -453,25 +541,31 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     canvas.style.display = 'block';
     container.appendChild(canvas);
 
+    let isLost = false;
     const onContextLost = (e: Event) => {
       e.preventDefault();
+      isLost = true;
       setContextLost(true);
     };
     const onContextRestored = () => {
+      isLost = false;
       setContextLost(false);
-      requestRender();
+      if (!disposed) requestRender();
     };
     canvas.addEventListener('webglcontextlost', onContextLost);
     canvas.addEventListener('webglcontextrestored', onContextRestored);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    roomEnv.dispose();
     pmremGenerator.dispose();
 
-    const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0xcbd5e1, 0.42);
+    const hemiLight = new THREE.HemisphereLight(0xf3f7ff, 0xc7bba8, 0.52);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff5e0, 1.95);
+    const keyLight = new THREE.DirectionalLight(0xfff5e2, 2.02);
     keyLight.position.set(1.9, 3.3, 3.9);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.width = isSoftwareGl ? 1024 : 2048;
@@ -480,23 +574,41 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     keyLight.shadow.camera.right = 1.5;
     keyLight.shadow.camera.top = 2.4;
     keyLight.shadow.camera.bottom = -0.3;
-    keyLight.shadow.bias = -0.0008;
-    keyLight.shadow.normalBias = 0.035;
+    keyLight.shadow.bias = -0.0007;
+    keyLight.shadow.normalBias = 0.03;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.68);
+    // Soft cool front-left fill keeps shadowed grooves clean and readable
+    const fillLight = new THREE.DirectionalLight(0xe6f0ff, 0.44);
+    fillLight.position.set(-2.4, 1.4, 2.8);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xdcebff, 0.72);
     rimLight.position.set(-2.0, 2.2, -2.0);
     scene.add(rimLight);
 
     const floorGeo = new THREE.PlaneGeometry(14, 14);
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0xe9dfd2, roughness: 0.9, metalness: 0 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0xece6dc, roughness: 0.92, metalness: 0 });
     const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(6, 30, 0xcbd5e1, 0xe2e8f0);
-    grid.position.y = 0.002;
+    const contactShadowTex = createContactShadowTexture();
+    const contactShadowGeo = new THREE.PlaneGeometry(2.15, 1.38);
+    const contactShadowMat = new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.85,
+    });
+    const contactShadow = new THREE.Mesh(contactShadowGeo, contactShadowMat);
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.0018;
+    scene.add(contactShadow);
+
+    const grid = new THREE.GridHelper(6, 30, 0xd5cfc5, 0xe6e1d7);
+    grid.position.y = 0.0025;
     scene.add(grid);
 
     const controls = new OrbitControls(camera, canvas);
@@ -533,40 +645,70 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
         setGlbError('Unable to load the Bee Garden model. Check the model file.');
       });
 
-    let frameId = 0;
+    let rafId = 0;
+    let timeoutId = 0;
     let renderBusy = false;
     let renderDirty = false;
 
     function afterDraw(cb: () => void) {
+      if (disposed || isLost) return;
       const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (!gl || gl.isContextLost() || typeof gl.fenceSync !== 'function') {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) cb();
+        }, 80);
+        return;
+      }
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (!sync) {
+        timeoutId = window.setTimeout(() => {
+          if (!disposed) cb();
+        }, 80);
+        return;
+      }
       gl.flush();
       const poll = () => {
-        const st = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (disposed || isLost || gl.isContextLost()) {
+          gl.deleteSync(sync);
+          return;
+        }
+        const st = gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (st === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
+          timeoutId = window.setTimeout(poll, 5);
         } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
+          gl.deleteSync(sync);
+          timeoutId = window.setTimeout(() => {
+            if (!disposed) cb();
+          }, 80);
         }
       };
-      frameId = window.setTimeout(poll, 5);
+      timeoutId = window.setTimeout(poll, 5);
     }
 
     function requestRender() {
+      if (disposed || isLost) return;
       if (renderBusy) {
         renderDirty = true;
         return;
       }
       renderBusy = true;
-      frameId = requestAnimationFrame(() => {
+      rafId = requestAnimationFrame(() => {
+        if (disposed || isLost) {
+          renderBusy = false;
+          return;
+        }
+        const gl = renderer.getContext();
+        if (!gl || gl.isContextLost()) {
+          renderBusy = false;
+          return;
+        }
         renderDirty = false;
         controls.update();
         renderer.render(scene, camera);
 
         const done = () => {
           renderBusy = false;
-          if (renderDirty) requestRender();
+          if (!disposed && !isLost && renderDirty) requestRender();
         };
         if (isSoftwareGl) afterDraw(done);
         else done();
@@ -580,7 +722,7 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     });
 
     const handleResize = () => {
-      if (!container) return;
+      if (!container || disposed || isLost) return;
       const w = container.clientWidth || 960;
       const h = container.clientHeight || 640;
       camera.aspect = w / h;
@@ -590,32 +732,26 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     };
     window.addEventListener('resize', handleResize);
 
-    if (!isSoftwareGl) {
+    if (!isSoftwareGl && !renderer.getContext().isContextLost()) {
       renderer.compile(scene, camera);
     }
     requestRender();
 
     return () => {
+      disposed = true;
+      isMountedRef.current = false;
+      triggerRenderRef.current = null;
       abortController.abort();
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      cancelAnimationFrame(rafId);
+      clearTimeout(timeoutId);
       window.removeEventListener('resize', handleResize);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
-      if (signRef.current) {
-        signRef.current.dispose();
-        signRef.current = null;
-      }
-      if (combRef.current) {
-        combRef.current.dispose();
-        combRef.current = null;
-      }
-      if (decorRef.current) {
-        decorRef.current.dispose();
-        decorRef.current = null;
-      }
-      if (glbObjectRef.current) {
-        disposeObject3D(glbObjectRef.current);
+
+      const glbObj = detachAndDisposeAddons();
+      if (glbObj) {
+        glbGroup.remove(glbObj);
+        disposeObject3D(glbObj);
         glbObjectRef.current = null;
       }
       if (glbBlobUrlRef.current) {
@@ -626,6 +762,11 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
       controls.dispose();
       floorGeo.dispose();
       floorMat.dispose();
+      contactShadowGeo.dispose();
+      contactShadowMat.dispose();
+      contactShadowTex.dispose();
+      scene.environment = null;
+      envRT.dispose();
       renderer.dispose();
       if (canvas.parentNode === container) {
         container.removeChild(canvas);

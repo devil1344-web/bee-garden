@@ -5,37 +5,35 @@ export interface ArchSignResult {
   dispose: () => void;
 }
 
-// Measured directly from the Bee Garden GLB silhouette (centered symmetrically on CX).
+// Single continuous circular arch board matching the full booth width & reference photo.
 const ARCH_CX = -0.02;
-const ARCH_HALF_W = 0.566;
-const ARCH_Z_BACK = -0.294;
-const ARCH_DEPTH = 0.052;
+const ARCH_CENTER_Y = -0.700;
+const ARCH_R_IN = 1.444;
+const ARCH_R_OUT = 1.662;
+const ARCH_HALF_ANGLE = 0.455; // ~26.1 deg -> spans full outer wing tips (dx ≈ ±0.73)
+const ARCH_Z_BACK = -0.315;
+const ARCH_DEPTH = 0.073;
 const ARCH_BEVEL_T = 0.005;
 const ARCH_BEVEL_S = 0.004;
 const ARCH_Z_FRONT = ARCH_Z_BACK + ARCH_DEPTH + ARCH_BEVEL_T; // -0.237
+const ARCH_TEXT_R = (ARCH_R_IN + ARCH_R_OUT) * 0.503; // 1.554
+
+function archPoint(theta: number, r: number): [number, number] {
+  return [ARCH_CX + Math.sin(theta) * r, ARCH_CENTER_Y + Math.cos(theta) * r];
+}
 
 function yInner(dx: number): number {
-  return 0.746 - 0.38 * dx * dx;
+  return ARCH_CENTER_Y + Math.sqrt(Math.max(0, ARCH_R_IN * ARCH_R_IN - dx * dx));
 }
 
 function yOuter(dx: number): number {
-  return 0.956 - 0.26 * dx * dx;
-}
-
-/** Smoothly curved midline arc for the raised 3D "BEE GARDEN" lettering. */
-function yTextMid(dx: number): number {
-  // Slightly accentuated curve inside the board silhouette for an expressive playful arch
-  return 0.854 - 0.36 * dx * dx;
-}
-
-function textArcSlope(dx: number): number {
-  return -0.72 * dx;
+  return ARCH_CENTER_Y + Math.sqrt(Math.max(0, ARCH_R_OUT * ARCH_R_OUT - dx * dx));
 }
 
 /**
- * Strips broken, holed, and overlapping triangles inside the curved "BEE GARDEN"
- * sign envelope from the imported GLB's front & plywood meshes so nothing can
- * poke through or Z-fight with the clean replacement arch board.
+ * Strips the old broken arch board triangles AND the protruding left/right wing ears
+ * across Front, Sides, and Rear meshes so only ONE continuous, smooth curved arch board
+ * is visible from every angle with zero separated ears sticking out.
  */
 export function removeOverlappingSignTriangles(mesh: THREE.Mesh, isFrontOrSide: boolean): number {
   if (!isFrontOrSide) return 0;
@@ -44,11 +42,32 @@ export function removeOverlappingSignTriangles(mesh: THREE.Mesh, isFrontOrSide: 
   const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
   if (!posAttr) return 0;
 
-  const inSignEnvelope = (x: number, y: number, z: number): boolean => {
+  const inSignOrWingEnvelope = (x: number, y: number, z: number): boolean => {
     const dx = x - ARCH_CX;
-    if (Math.abs(dx) > ARCH_HALF_W + 0.012) return false;
-    if (z < -0.305 || z > -0.238) return false;
-    return y >= yInner(dx) - 0.014 && y <= yOuter(dx) + 0.015;
+    const adx = Math.abs(dx);
+    if (adx > 0.78 || y > 1.02) return false;
+
+    const rIn = yInner(dx);
+    const rOut = yOuter(dx);
+
+    // 1. Entire old front arch board face (includes chunky protruding bolts)
+    if (z >= -0.312 && z <= -0.236 && adx <= 0.76 && y >= rIn - 0.012 && y <= rOut + 0.024) {
+      return true;
+    }
+
+    // 2. Old protruding left/right wing ears strictly OUTSIDE the straight booth side columns
+    //    (|dx| > 0.588) so the vertical side posts stay crisp with zero jagged torn spikes.
+    if (adx > 0.588 && y >= 0.548 && y <= rOut + 0.03) {
+      return true;
+    }
+
+    // 3. Upper crest strip strictly above the new arch underside across full depth
+    //    so zero jagged old GLB top silhouette can poke out past the smooth circular curve.
+    if (y >= rIn + 0.014 && y <= rOut + 0.03 && z >= -0.57 && z <= -0.236) {
+      return true;
+    }
+
+    return false;
   };
 
   const shouldRemoveTri = (i0: number, i1: number, i2: number): boolean => {
@@ -59,12 +78,12 @@ export function removeOverlappingSignTriangles(mesh: THREE.Mesh, isFrontOrSide: 
     const cx = (x0 + x1 + x2) / 3;
     const cy = (y0 + y1 + y2) / 3;
     const cz = (z0 + z1 + z2) / 3;
-    if (inSignEnvelope(cx, cy, cz)) return true;
+    if (inSignOrWingEnvelope(cx, cy, cz)) return true;
 
     let insideCount = 0;
-    if (inSignEnvelope(x0, y0, z0)) insideCount++;
-    if (inSignEnvelope(x1, y1, z1)) insideCount++;
-    if (inSignEnvelope(x2, y2, z2)) insideCount++;
+    if (inSignOrWingEnvelope(x0, y0, z0)) insideCount++;
+    if (inSignOrWingEnvelope(x1, y1, z1)) insideCount++;
+    if (inSignOrWingEnvelope(x2, y2, z2)) insideCount++;
     return insideCount >= 2;
   };
 
@@ -150,101 +169,120 @@ function createArchWoodTexture(anisotropy: number): THREE.CanvasTexture {
 
   ctx.clearRect(0, 0, W, H);
 
-  const pad = 6;
-  const r = 46;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(pad + r, pad);
-  ctx.lineTo(W - pad - r, pad);
-  ctx.quadraticCurveTo(W - pad, pad, W - pad, pad + r);
-  ctx.lineTo(W - pad, H - pad - r);
-  ctx.quadraticCurveTo(W - pad, H - pad, W - pad - r, H - pad);
-  ctx.lineTo(pad + r, H - pad);
-  ctx.quadraticCurveTo(pad, H - pad, pad, H - pad - r);
-  ctx.lineTo(pad, pad + r);
-  ctx.quadraticCurveTo(pad, pad, pad + r, pad);
-  ctx.closePath();
-  ctx.clip();
+  ctx.fillStyle = '#c9910c';
+  ctx.fillRect(0, 0, W, H);
 
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#d6980c');
-  bg.addColorStop(0.5, '#bf8007');
-  bg.addColorStop(1, '#9e6204');
+  bg.addColorStop(0, '#d1980d');
+  bg.addColorStop(0.5, '#c9910c');
+  bg.addColorStop(1, '#b5820a');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  for (let i = 0; i < 160; i++) {
-    const y = (i / 160) * H;
-    const h = 1.5 + (i % 4) * 1.4;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(128, 70, 6, 0.12)' : 'rgba(255, 224, 120, 0.08)';
+  for (let i = 0; i < 180; i++) {
+    const y = (i / 180) * H;
+    const h = 1.4 + (i % 4) * 1.2;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(116, 82, 6, 0.06)' : 'rgba(232, 178, 36, 0.05)';
     ctx.fillRect(0, y, W, h);
   }
 
   const edgeShade = ctx.createLinearGradient(0, 0, 0, H);
-  edgeShade.addColorStop(0, 'rgba(255, 250, 215, 0.34)');
-  edgeShade.addColorStop(0.08, 'rgba(255, 250, 215, 0)');
-  edgeShade.addColorStop(0.92, 'rgba(130, 74, 8, 0)');
-  edgeShade.addColorStop(1, 'rgba(120, 68, 6, 0.25)');
+  edgeShade.addColorStop(0, 'rgba(244, 196, 68, 0.14)');
+  edgeShade.addColorStop(0.08, 'rgba(244, 196, 68, 0)');
+  edgeShade.addColorStop(0.92, 'rgba(116, 82, 6, 0)');
+  edgeShade.addColorStop(1, 'rgba(108, 76, 6, 0.14)');
   ctx.fillStyle = edgeShade;
   ctx.fillRect(0, 0, W, H);
-
-  ctx.strokeStyle = 'rgba(155, 96, 12, 0.35)';
-  ctx.lineWidth = 8;
-  ctx.stroke();
-
-  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = anisotropy;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.needsUpdate = true;
   return tex;
 }
 
 /**
- * Builds the curved front-face ribbon geometry whose UVs map cleanly along the arch board.
+ * Builds the single continuous circular arch shape with radial inward-angled ends
+ * and generous rounded outer corners matching the reference photo silhouette.
  */
-function createCurvedBannerFaceGeometry(segmentsU = 72, segmentsV = 6): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
+function buildContinuousArchShape(): THREE.Shape {
+  const shape = new THREE.Shape();
+  const arcSamples = 72;
+  const rFillet = 0.032; // rounded corners at all 4 outer tips
+  const dThetaR = rFillet / ARCH_R_OUT;
+  const dThetaIn = rFillet / ARCH_R_IN;
 
-  const faceHalfW = ARCH_HALF_W + ARCH_BEVEL_S * 0.35;
-  const insetY = 0.002;
-  const faceZ = ARCH_Z_FRONT + 0.0014;
+  const [startX, startY] = archPoint(-ARCH_HALF_ANGLE + dThetaR, ARCH_R_OUT);
+  shape.moveTo(startX, startY);
 
-  for (let iv = 0; iv <= segmentsV; iv++) {
-    const v = iv / segmentsV;
-    for (let iu = 0; iu <= segmentsU; iu++) {
-      const u = iu / segmentsU;
-      const dx = (u * 2 - 1) * faceHalfW;
-      const y0 = yInner(dx) + insetY;
-      const y1 = yOuter(dx) - insetY;
-      const y = y0 + (y1 - y0) * v;
-
-      positions.push(ARCH_CX + dx, y, faceZ);
-      uvs.push(u, v);
-    }
+  // Outer sweeping top arc (left -> right)
+  for (let i = 1; i <= arcSamples; i++) {
+    const t = i / arcSamples;
+    const th = (-ARCH_HALF_ANGLE + dThetaR) + t * (2 * (ARCH_HALF_ANGLE - dThetaR));
+    const [x, y] = archPoint(th, ARCH_R_OUT);
+    shape.lineTo(x, y);
   }
 
-  const stride = segmentsU + 1;
-  for (let iv = 0; iv < segmentsV; iv++) {
-    for (let iu = 0; iu < segmentsU; iu++) {
-      const a = iv * stride + iu;
-      const b = a + 1;
-      const c = a + stride;
-      const d = c + 1;
-      indices.push(a, b, d, a, d, c);
-    }
+  // Top-right rounded corner
+  const [trCtrlX, trCtrlY] = archPoint(ARCH_HALF_ANGLE, ARCH_R_OUT);
+  const [trEndX, trEndY] = archPoint(ARCH_HALF_ANGLE, ARCH_R_OUT - rFillet);
+  shape.quadraticCurveTo(trCtrlX, trCtrlY, trEndX, trEndY);
+
+  // Right radial angled edge down to bottom-right corner
+  const [brStartX, brStartY] = archPoint(ARCH_HALF_ANGLE, ARCH_R_IN + rFillet);
+  shape.lineTo(brStartX, brStartY);
+
+  // Bottom-right rounded corner
+  const [brCtrlX, brCtrlY] = archPoint(ARCH_HALF_ANGLE, ARCH_R_IN);
+  const [brEndX, brEndY] = archPoint(ARCH_HALF_ANGLE - dThetaIn, ARCH_R_IN);
+  shape.quadraticCurveTo(brCtrlX, brCtrlY, brEndX, brEndY);
+
+  // Inner sweeping bottom arc (right -> left)
+  for (let i = 1; i <= arcSamples; i++) {
+    const t = i / arcSamples;
+    const th = (ARCH_HALF_ANGLE - dThetaIn) - t * (2 * (ARCH_HALF_ANGLE - dThetaIn));
+    const [x, y] = archPoint(th, ARCH_R_IN);
+    shape.lineTo(x, y);
   }
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
+  // Bottom-left rounded corner
+  const [blCtrlX, blCtrlY] = archPoint(-ARCH_HALF_ANGLE, ARCH_R_IN);
+  const [blEndX, blEndY] = archPoint(-ARCH_HALF_ANGLE, ARCH_R_IN + rFillet);
+  shape.quadraticCurveTo(blCtrlX, blCtrlY, blEndX, blEndY);
+
+  // Left radial angled edge up to top-left corner
+  const [tlStartX, tlStartY] = archPoint(-ARCH_HALF_ANGLE, ARCH_R_OUT - rFillet);
+  shape.lineTo(tlStartX, tlStartY);
+
+  // Top-left rounded corner back to start
+  const [tlCtrlX, tlCtrlY] = archPoint(-ARCH_HALF_ANGLE, ARCH_R_OUT);
+  shape.quadraticCurveTo(tlCtrlX, tlCtrlY, startX, startY);
+
+  return shape;
+}
+
+/**
+ * Generates an exact front-face ShapeGeometry matching the un-beveled front cap
+ * of the continuous arch board with clean polar wood-grain UVs (zero alpha cutout edge).
+ */
+function createPolarArchFaceGeometry(shape: THREE.Shape): THREE.ShapeGeometry {
+  const geo = new THREE.ShapeGeometry(shape, 48);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const dx = pos.getX(i) - ARCH_CX;
+    const dy = pos.getY(i) - ARCH_CENTER_Y;
+    const r = Math.hypot(dx, dy);
+    const theta = Math.atan2(dx, dy);
+    const u = Math.max(0, Math.min(1, (theta + ARCH_HALF_ANGLE) / (2 * ARCH_HALF_ANGLE)));
+    const v = Math.max(0, Math.min(1, (r - ARCH_R_IN) / (ARCH_R_OUT - ARCH_R_IN)));
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
   return geo;
 }
 
@@ -429,35 +467,9 @@ const GLYPH_DEFS: Record<string, GlyphDef> = {
 };
 
 /**
- * Integrates along the curved text midline so every letter is spaced evenly by true
- * arc length rather than flat X distance.
- */
-function dxForArcOffset(targetS: number): number {
-  const steps = 600;
-  const maxAbsX = 0.52;
-  const dt = maxAbsX / steps;
-  const sign = targetS < 0 ? -1 : 1;
-  const goal = Math.abs(targetS);
-  let acc = 0;
-  let x = 0;
-  for (let i = 0; i < steps; i++) {
-    const xm = x + dt * 0.5;
-    const slope = textArcSlope(xm);
-    const ds = Math.sqrt(1 + slope * slope) * dt;
-    if (acc + ds >= goal) {
-      const frac = (goal - acc) / Math.max(1e-6, ds);
-      return sign * (x + dt * frac);
-    }
-    acc += ds;
-    x += dt;
-  }
-  return sign * maxAbsX;
-}
-
-/**
- * Builds the smooth beveled 3D extruded arch board matching the exact silhouette
- * of the Bee Garden puppet booth header, enlarged curvy beveled 3D "BEE GARDEN"
- * lettering following the arch, and 4 brushed-chrome corner dome bolts.
+ * Builds ONE continuous, sweeping circular arch board spanning the full booth width
+ * with rounded radial ends (no separated ears), bold curved satin-black 3D "BEE GARDEN"
+ * lettering, 4 brushed-chrome outer dome bolts, and 2 subtle center screws.
  */
 export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
   const group = new THREE.Group();
@@ -469,39 +481,8 @@ export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
     return item;
   };
 
-  // --- 1. Extruded Golden Arch Backing Board ---
-  const shape = new THREE.Shape();
-  const samples = 48;
-  const cornerTrim = 0.018;
-
-  for (let i = 0; i <= samples; i++) {
-    const t = i / samples;
-    const dx = -ARCH_HALF_W + t * (ARCH_HALF_W * 2);
-    const y = yOuter(dx);
-    if (i === 0) {
-      shape.moveTo(ARCH_CX + dx + cornerTrim, y - cornerTrim * 0.25);
-    } else if (i === samples) {
-      shape.quadraticCurveTo(ARCH_CX + dx, y, ARCH_CX + dx, y - cornerTrim);
-    } else {
-      shape.lineTo(ARCH_CX + dx, y);
-    }
-  }
-
-  const yBotR = yInner(ARCH_HALF_W);
-  shape.lineTo(ARCH_CX + ARCH_HALF_W, yBotR + cornerTrim);
-  shape.quadraticCurveTo(ARCH_CX + ARCH_HALF_W, yBotR, ARCH_CX + ARCH_HALF_W - cornerTrim, yBotR);
-
-  for (let i = samples - 1; i >= 1; i--) {
-    const t = i / samples;
-    const dx = -ARCH_HALF_W + t * (ARCH_HALF_W * 2);
-    shape.lineTo(ARCH_CX + dx, yInner(dx));
-  }
-
-  const yBotL = yInner(-ARCH_HALF_W);
-  const yTopL = yOuter(-ARCH_HALF_W);
-  shape.quadraticCurveTo(ARCH_CX - ARCH_HALF_W, yBotL, ARCH_CX - ARCH_HALF_W, yBotL + cornerTrim);
-  shape.lineTo(ARCH_CX - ARCH_HALF_W, yTopL - cornerTrim);
-  shape.quadraticCurveTo(ARCH_CX - ARCH_HALF_W, yTopL, ARCH_CX - ARCH_HALF_W + cornerTrim, yTopL - cornerTrim * 0.25);
+  // --- 1. Single Continuous Extruded Golden Arch Board ---
+  const shape = buildContinuousArchShape();
 
   const boardGeo = track(
     new THREE.ExtrudeGeometry(shape, {
@@ -510,24 +491,24 @@ export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
       bevelThickness: ARCH_BEVEL_T,
       bevelSize: ARCH_BEVEL_S,
       bevelSegments: 4,
-      curveSegments: 24,
+      curveSegments: 32,
     })
   );
 
   const matBoardSide = track(
     new THREE.MeshStandardMaterial({
-      color: 0x995f05,
-      roughness: 0.80,
+      color: 0xa87809,
+      roughness: 0.72,
       metalness: 0.02,
-      envMapIntensity: 0.62,
+      envMapIntensity: 0.42,
     })
   );
   const matBoardBack = track(
     new THREE.MeshStandardMaterial({
-      color: 0x925904,
-      roughness: 0.78,
+      color: 0xa27408,
+      roughness: 0.72,
       metalness: 0.02,
-      envMapIntensity: 0.62,
+      envMapIntensity: 0.42,
     })
   );
 
@@ -538,43 +519,42 @@ export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
   boardMesh.name = 'BeeGardenArchBoard';
   group.add(boardMesh);
 
-  // Clean sunlit golden-wood front face behind the 3D lettering
+  // Seamless polar-UV wood-grain front face matching the exact un-beveled arch shape
   const boardTex = track(createArchWoodTexture(anisotropy));
-  const faceGeo = track(createCurvedBannerFaceGeometry(72, 6));
+  const faceGeo = track(createPolarArchFaceGeometry(shape));
   const faceMat = track(
     new THREE.MeshStandardMaterial({
       map: boardTex,
-      roughness: 0.74,
-      metalness: 0.0,
-      envMapIntensity: 0.48,
-      alphaTest: 0.45,
-      transparent: false,
+      roughness: 0.72,
+      metalness: 0.02,
+      envMapIntensity: 0.42,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -4,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     })
   );
   const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+  faceMesh.position.z = ARCH_Z_FRONT + 0.0008;
   faceMesh.receiveShadow = true;
   faceMesh.castShadow = false;
   faceMesh.name = 'BeeGardenArchWoodFace';
   group.add(faceMesh);
 
-  // --- 2. Enlarged, Extra-Curvy Beveled 3D "BEE GARDEN" Lettering (Rich Black) ---
+  // --- 2. Enlarged, Extra-Curvy Beveled 3D "BEE GARDEN" Lettering (Crisp Satin Black) ---
   const letterFrontMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x121212,
-      roughness: 0.62,
-      metalness: 0.04,
-      envMapIntensity: 0.30,
+      color: 0x141414,
+      roughness: 0.46,
+      metalness: 0.08,
+      envMapIntensity: 0.34,
     })
   );
   const letterSideMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x090909,
-      roughness: 0.72,
-      metalness: 0.04,
-      envMapIntensity: 0.22,
+      color: 0x0a0a0a,
+      roughness: 0.62,
+      metalness: 0.06,
+      envMapIntensity: 0.24,
     })
   );
 
@@ -619,9 +599,9 @@ export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
     }
   });
 
-  // Fit comfortably inside [-0.455 .. +0.455] arc span so outer B/N stay well clear of chrome bolts
-  const targetArcLen = 0.90;
-  const fitScale = Math.min(letterScale, targetArcLen / totalUnits);
+  // Fit generously along the continuous circular arch leaving clean margins for the 4 outer bolts
+  const targetArcLen = 1.04;
+  const fitScale = Math.min(0.142, targetArcLen / totalUnits);
   const lettersGroup = new THREE.Group();
   lettersGroup.name = 'BeeGarden3DLetters';
 
@@ -630,15 +610,14 @@ export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
     const adv = unitAdvances[idx];
     if (ch !== ' ') {
       const centerArcS = (cursorUnits + adv * 0.5) * fitScale;
-      const dx = dxForArcOffset(centerArcS);
-      const y = yTextMid(dx);
-      const angle = Math.atan(textArcSlope(dx));
+      const theta = centerArcS / ARCH_TEXT_R;
+      const [lx, ly] = archPoint(theta, ARCH_TEXT_R);
 
       const mesh = new THREE.Mesh(getLetterGeo(ch), [letterFrontMat, letterSideMat]);
       mesh.scale.setScalar(fitScale);
       // Slightly embedded into front wood face so no hairline gap appears from side angles
-      mesh.position.set(ARCH_CX + dx, y, ARCH_Z_FRONT + 0.0008);
-      mesh.rotation.z = angle;
+      mesh.position.set(lx, ly, ARCH_Z_FRONT + 0.0008);
+      mesh.rotation.z = -theta;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.name = `BeeGardenLetter_${ch}_${idx}`;
@@ -651,9 +630,10 @@ export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
   });
   group.add(lettersGroup);
 
-  // --- 3. Four Brushed-Chrome Dome-Head Mounting Bolts ---
+  // --- 3. Four Brushed-Chrome Outer Dome Bolts + Two Center Screws (matching photo) ---
   const washerGeo = track(new THREE.CylinderGeometry(0.019, 0.021, 0.004, 24));
   const boltHeadGeo = track(new THREE.SphereGeometry(0.0135, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58));
+  const smallScrewGeo = track(new THREE.SphereGeometry(0.0062, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55));
   const matWasher = track(
     new THREE.MeshStandardMaterial({
       color: 0xc8ced6,
@@ -669,15 +649,16 @@ export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
     })
   );
 
-  const boltPositions: Array<{ dx: number; v: number }> = [
-    { dx: -0.506, v: 0.24 },
-    { dx: -0.506, v: 0.76 },
-    { dx: +0.506, v: 0.24 },
-    { dx: +0.506, v: 0.76 },
+  const boltPositions: Array<{ theta: number; v: number }> = [
+    { theta: -(ARCH_HALF_ANGLE - 0.048), v: 0.25 },
+    { theta: -(ARCH_HALF_ANGLE - 0.048), v: 0.75 },
+    { theta: +(ARCH_HALF_ANGLE - 0.048), v: 0.25 },
+    { theta: +(ARCH_HALF_ANGLE - 0.048), v: 0.75 },
   ];
 
   boltPositions.forEach((bp, idx) => {
-    const by = yInner(bp.dx) + (yOuter(bp.dx) - yInner(bp.dx)) * bp.v;
+    const r = ARCH_R_IN + (ARCH_R_OUT - ARCH_R_IN) * bp.v;
+    const [bx, by] = archPoint(bp.theta, r);
     const bg = new THREE.Group();
     bg.name = `BeeGardenArchBolt_${idx + 1}`;
 
@@ -694,8 +675,20 @@ export function buildCleanBeeGardenSign(anisotropy: number): ArchSignResult {
     head.castShadow = true;
     bg.add(head);
 
-    bg.position.set(ARCH_CX + bp.dx, by, ARCH_Z_FRONT + 0.0018);
+    bg.position.set(bx, by, ARCH_Z_FRONT + 0.0014);
     group.add(bg);
+  });
+
+  // Top & bottom center mounting screws as shown in reference photo
+  [0.09, 0.91].forEach((v, idx) => {
+    const r = ARCH_R_IN + (ARCH_R_OUT - ARCH_R_IN) * v;
+    const [sx, sy] = archPoint(0, r);
+    const screw = new THREE.Mesh(smallScrewGeo, matBoltHead);
+    screw.rotation.x = Math.PI / 2;
+    screw.scale.set(1, 0.65, 1);
+    screw.position.set(sx, sy, ARCH_Z_FRONT + 0.0014);
+    screw.name = `BeeGardenCenterScrew_${idx + 1}`;
+    group.add(screw);
   });
 
   return {

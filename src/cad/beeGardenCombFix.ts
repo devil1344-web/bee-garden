@@ -9,9 +9,10 @@ export interface BeeCombResult {
 const COMB_CX = -0.02;
 const WALL_Z_BACK = -0.348; // anchors cleanly into the booth's flat vertical front wall (-0.33..-0.37)
 
-// Arch sign underside curve (must stay aligned with beeGardenSignFix.ts)
+// Arch sign underside curve (exact circular arc aligned with beeGardenSignFix.ts)
 function signInnerY(dx: number): number {
-  return 0.746 - 0.38 * dx * dx;
+  const rIn = 1.444;
+  return -0.700 + Math.sqrt(Math.max(0, rIn * rIn - dx * dx));
 }
 
 // Arched window opening geometry (matched to GLB opening)
@@ -206,72 +207,74 @@ function createHoneyCoilTextures(anisotropy: number): {
   bumpCanvas.height = H;
   const bCtx = bumpCanvas.getContext('2d')!;
 
-  // Sharp, saturated deep golden-yellow gradient with dark amber creases so every coil reads crisply
+  // Rich sculpted darkened golden-yellow coil ramp matching bee_hive_1d824013.jpg
+  // Keeps core hue harmonized with booth wood (#c9910c) while adding crisp 3D depth & sheen.
   const colGrad = cCtx.createLinearGradient(0, 0, 0, H);
-  colGrad.addColorStop(0.0, '#5a2401');  // sharp dark espresso-caramel groove
-  colGrad.addColorStop(0.09, '#8c3d02'); // deep burnt amber under-roll
-  colGrad.addColorStop(0.20, '#bc6304'); // crisp honey-bronze lower edge
-  colGrad.addColorStop(0.32, '#d98f06'); // saturated golden-mustard body
-  colGrad.addColorStop(0.46, '#edb109'); // rich deep yellow mid-crest
-  colGrad.addColorStop(0.55, '#f2bf0e'); // sharp sunlit golden ridge (no blown-out white)
-  colGrad.addColorStop(0.68, '#e3a206'); // bold warm gold upper curve
-  colGrad.addColorStop(0.81, '#c46c04'); // warm amber upper tuck
-  colGrad.addColorStop(0.91, '#924002'); // deep crisp shadow crease
-  colGrad.addColorStop(1.0, '#562101');  // dark sharp seam separation
+  colGrad.addColorStop(0.0, '#6a4404');  // deep warm tucked bottom crease
+  colGrad.addColorStop(0.08, '#936005'); // warm golden-amber under-roll
+  colGrad.addColorStop(0.20, '#b98008'); // rich darkened gold lower belly
+  colGrad.addColorStop(0.35, '#cc930b'); // master booth darkened golden-yellow
+  colGrad.addColorStop(0.49, '#dea30e'); // vibrant golden mid-body
+  colGrad.addColorStop(0.60, '#efc024'); // silky sunlit upper-crest highlight
+  colGrad.addColorStop(0.71, '#d89d0c'); // warm golden upper curve
+  colGrad.addColorStop(0.84, '#b37a07'); // golden-amber upper tuck
+  colGrad.addColorStop(0.93, '#8d5c05'); // tidy recessed shadow crease
+  colGrad.addColorStop(1.0, '#623f03');  // deep seam separation
   cCtx.fillStyle = colGrad;
   cCtx.fillRect(0, 0, W, H);
 
-  // Controlled satin sheen (0.46 = ~118 crest) to deep matte (0.88 = ~224 seams) to prevent white glare washout
+  // Sculptural satin crest (0.36) grading smoothly to soft matte creases (0.84)
+  // so studio lighting draws a crisp golden sheen across every single rounded roll.
   const rGrad = rCtx.createLinearGradient(0, 0, 0, H);
-  rGrad.addColorStop(0.0, 'rgb(226,226,226)');
+  rGrad.addColorStop(0.0, 'rgb(214,214,214)');
   rGrad.addColorStop(0.18, 'rgb(186,186,186)');
   rGrad.addColorStop(0.38, 'rgb(138,138,138)');
-  rGrad.addColorStop(0.54, 'rgb(118,118,118)');
-  rGrad.addColorStop(0.76, 'rgb(148,148,148)');
-  rGrad.addColorStop(0.92, 'rgb(204,204,204)');
-  rGrad.addColorStop(1.0, 'rgb(228,228,228)');
+  rGrad.addColorStop(0.56, 'rgb(94,94,94)');
+  rGrad.addColorStop(0.74, 'rgb(134,134,134)');
+  rGrad.addColorStop(0.90, 'rgb(188,188,188)');
+  rGrad.addColorStop(1.0, 'rgb(214,214,214)');
   rCtx.fillStyle = rGrad;
   rCtx.fillRect(0, 0, W, H);
 
   bCtx.fillStyle = 'rgb(128,128,128)';
   bCtx.fillRect(0, 0, W, H);
 
-  // Crisp subtle horizontal painted-wood grain streaks
+  // Fine silky horizontal wood-grain sheen lines
   for (let i = 0; i < 200; i++) {
     const y = rng() * H;
-    const thickness = 1 + rng() * 3.4;
-    const alpha = 0.04 + rng() * 0.065;
-    const warmDark = rng() > 0.4;
+    const thickness = 0.9 + rng() * 2.4;
+    const alpha = 0.018 + rng() * 0.032;
+    const warmDark = rng() > 0.44;
     cCtx.fillStyle = warmDark
-      ? `rgba(118, 52, 2, ${alpha})`
-      : `rgba(255, 222, 92, ${alpha * 0.65})`;
+      ? `rgba(110, 74, 5, ${alpha})`
+      : `rgba(255, 224, 96, ${alpha * 0.72})`;
     cCtx.beginPath();
     cCtx.moveTo(0, y);
-    const wave = (rng() - 0.5) * 8;
+    const wave = (rng() - 0.5) * 6;
     cCtx.bezierCurveTo(W * 0.33, y + wave, W * 0.66, y - wave, W, y);
     cCtx.lineTo(W, y + thickness);
     cCtx.bezierCurveTo(W * 0.66, y - wave + thickness, W * 0.33, y + wave + thickness, 0, y + thickness);
     cCtx.closePath();
     cCtx.fill();
 
-    const bVal = warmDark ? 102 + Math.floor(rng() * 14) : 144 + Math.floor(rng() * 16);
-    bCtx.fillStyle = `rgba(${bVal},${bVal},${bVal},0.38)`;
-    bCtx.fillRect(0, y, W, thickness * 0.7);
+    const bVal = warmDark ? 112 + Math.floor(rng() * 12) : 138 + Math.floor(rng() * 12);
+    bCtx.fillStyle = `rgba(${bVal},${bVal},${bVal},0.30)`;
+    bCtx.fillRect(0, y, W, thickness * 0.65);
 
-    const rVal = warmDark ? 156 : 112;
-    rCtx.fillStyle = `rgba(${rVal},${rVal},${rVal},0.18)`;
-    rCtx.fillRect(0, y, W, thickness * 0.8);
+    const rVal = warmDark ? 176 : 118;
+    rCtx.fillStyle = `rgba(${rVal},${rVal},${rVal},0.16)`;
+    rCtx.fillRect(0, y, W, thickness * 0.75);
   }
 
-  // Subtle amber shading along outer curved flanks (keeps yellow clean out to the rounded edges)
+  // Soft warm ambient occlusion at the rounded outer ends for plump 3D wrap-around
   const sideAO = cCtx.createLinearGradient(0, 0, W, 0);
-  sideAO.addColorStop(0.0, 'rgba(130, 58, 2, 0.22)');
-  sideAO.addColorStop(0.10, 'rgba(155, 72, 3, 0.08)');
-  sideAO.addColorStop(0.26, 'rgba(0, 0, 0, 0)');
-  sideAO.addColorStop(0.5, 'rgba(255, 214, 70, 0.08)');
-  sideAO.addColorStop(0.74, 'rgba(0, 0, 0, 0)');
-  sideAO.addColorStop(0.90, 'rgba(155, 72, 3, 0.08)');
-  sideAO.addColorStop(1.0, 'rgba(130, 58, 2, 0.22)');
+  sideAO.addColorStop(0.0, 'rgba(98, 60, 3, 0.34)');
+  sideAO.addColorStop(0.08, 'rgba(118, 76, 5, 0.14)');
+  sideAO.addColorStop(0.22, 'rgba(0, 0, 0, 0)');
+  sideAO.addColorStop(0.5, 'rgba(255, 220, 86, 0.10)');
+  sideAO.addColorStop(0.78, 'rgba(0, 0, 0, 0)');
+  sideAO.addColorStop(0.92, 'rgba(118, 76, 5, 0.14)');
+  sideAO.addColorStop(1.0, 'rgba(98, 60, 3, 0.34)');
   cCtx.fillStyle = sideAO;
   cCtx.fillRect(0, 0, W, H);
 
@@ -322,30 +325,30 @@ function createHoneyWoodTextures(
   const baseGrad = vertical
     ? ctx.createLinearGradient(0, 0, size, 0)
     : ctx.createLinearGradient(0, 0, 0, size);
-  baseGrad.addColorStop(0.0, '#b06b0a');
-  baseGrad.addColorStop(0.5, '#c47d10');
-  baseGrad.addColorStop(1.0, '#a15e07');
+  baseGrad.addColorStop(0.0, '#bd880b');
+  baseGrad.addColorStop(0.5, '#c9910c');
+  baseGrad.addColorStop(1.0, '#b6820a');
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, size, size);
 
   bCtx.fillStyle = 'rgb(128,128,128)';
   bCtx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 190; i++) {
+  for (let i = 0; i < 170; i++) {
     const pos = rng() * size;
-    const w = 1 + rng() * 3.2;
-    const dark = rng() > 0.35;
-    const alpha = 0.05 + rng() * 0.1;
+    const w = 1 + rng() * 2.8;
+    const dark = rng() > 0.38;
+    const alpha = 0.028 + rng() * 0.055;
     ctx.fillStyle = dark
-      ? `rgba(148, 82, 12, ${alpha})`
-      : `rgba(255, 224, 148, ${alpha * 0.85})`;
+      ? `rgba(124, 88, 7, ${alpha})`
+      : `rgba(230, 174, 34, ${alpha * 0.78})`;
     if (vertical) {
       ctx.fillRect(pos, 0, w, size);
     } else {
       ctx.fillRect(0, pos, size, w);
     }
-    const bv = dark ? 105 : 148;
-    bCtx.fillStyle = `rgba(${bv},${bv},${bv},0.28)`;
+    const bv = dark ? 108 : 146;
+    bCtx.fillStyle = `rgba(${bv},${bv},${bv},0.26)`;
     if (vertical) {
       bCtx.fillRect(pos, 0, w * 0.8, size);
     } else {
@@ -354,28 +357,35 @@ function createHoneyWoodTextures(
   }
 
   if (vertical && withArchShadow) {
-    ctx.fillStyle = 'rgba(130, 68, 8, 0.22)';
+    // Rich recessed interior plank shadow matching bee_hive_1d824013.jpg
+    ctx.fillStyle = 'rgba(104, 68, 4, 0.18)';
     for (let k = 1; k < 5; k++) {
       ctx.fillRect((k * size) / 5, 0, 2, size);
     }
-    const topAO = ctx.createRadialGradient(size * 0.5, size * 0.42, size * 0.12, size * 0.5, size * 0.44, size * 0.58);
+    const topAO = ctx.createRadialGradient(size * 0.5, size * 0.36, size * 0.08, size * 0.5, size * 0.44, size * 0.58);
     topAO.addColorStop(0, 'rgba(0,0,0,0)');
-    topAO.addColorStop(0.65, 'rgba(92,42,4,0.12)');
-    topAO.addColorStop(1, 'rgba(68,28,2,0.44)');
+    topAO.addColorStop(0.55, 'rgba(92,58,4,0.16)');
+    topAO.addColorStop(1, 'rgba(68,40,2,0.52)');
     ctx.fillStyle = topAO;
     ctx.fillRect(0, 0, size, size);
 
-    const sideLeft = ctx.createLinearGradient(0, 0, size * 0.2, 0);
-    sideLeft.addColorStop(0, 'rgba(72,30,2,0.40)');
-    sideLeft.addColorStop(1, 'rgba(72,30,2,0)');
+    const sideLeft = ctx.createLinearGradient(0, 0, size * 0.24, 0);
+    sideLeft.addColorStop(0, 'rgba(72,42,2,0.48)');
+    sideLeft.addColorStop(1, 'rgba(72,42,2,0)');
     ctx.fillStyle = sideLeft;
-    ctx.fillRect(0, 0, size * 0.2, size);
+    ctx.fillRect(0, 0, size * 0.24, size);
 
-    const sideRight = ctx.createLinearGradient(size * 0.8, 0, size, 0);
-    sideRight.addColorStop(0, 'rgba(72,30,2,0)');
-    sideRight.addColorStop(1, 'rgba(72,30,2,0.40)');
+    const sideRight = ctx.createLinearGradient(size * 0.76, 0, size, 0);
+    sideRight.addColorStop(0, 'rgba(72,42,2,0)');
+    sideRight.addColorStop(1, 'rgba(72,42,2,0.48)');
     ctx.fillStyle = sideRight;
-    ctx.fillRect(size * 0.8, 0, size * 0.2, size);
+    ctx.fillRect(size * 0.76, 0, size * 0.24, size);
+
+    const ceiling = ctx.createLinearGradient(0, size * 0.70, 0, size);
+    ceiling.addColorStop(0, 'rgba(68,40,2,0)');
+    ceiling.addColorStop(1, 'rgba(62,36,2,0.52)');
+    ctx.fillStyle = ceiling;
+    ctx.fillRect(0, size * 0.70, size, size * 0.30);
   }
 
   const map = new THREE.CanvasTexture(colCanvas);
@@ -395,14 +405,15 @@ function archOuterHalfW(y: number): number {
 }
 
 /**
- * Builds a single deeply curved, plump 3D beehive skep coil segment spanning [dxStart .. dxEnd].
- * Uses a fuller elliptical X-Z bow, gentle convex vertical arch across the coil crest,
- * rounder bolster cross-section, and soft hemispherical flank caps.
+ * Builds a single plump, silky-smooth, downward-arched 3D beehive skep roll spanning
+ * [dxStart .. dxEnd] with full elliptical pillow caps on outer flanks (zero flat chopped
+ * cylinder ends!) and a smooth rainbow bow matching bee_hive_1d824013.jpg.
  */
 function createSculptedCoilGeometry(params: {
   yCenter: number;
   halfH: number;
   halfW: number;
+  arcDrop: number;
   dxStart: number;
   dxEnd: number;
   zPeak: number;
@@ -416,14 +427,15 @@ function createSculptedCoilGeometry(params: {
     yCenter,
     halfH,
     halfW,
+    arcDrop,
     dxStart,
     dxEnd,
     zPeak,
     zBack,
     roundLeft,
     roundRight,
-    segU = 48,
-    segV = 28,
+    segU = 60,
+    segV = 34,
   } = params;
 
   const positions: number[] = [];
@@ -437,44 +449,44 @@ function createSculptedCoilGeometry(params: {
     const dx = dxStart + (dxEnd - dxStart) * u;
     const s = Math.min(1, Math.abs(dx) / Math.max(0.001, halfW));
 
-    // Fuller, rounder elliptical skep dome curvature in X-Z
-    const domeFactor = Math.pow(Math.max(0, 1 - Math.pow(s, 1.82)), 0.52);
+    // Smooth elliptical X-Z bow sweeping gracefully back toward the flat wall
+    const domeFactor = Math.pow(Math.max(0, 1 - Math.pow(s, 1.88)), 0.46);
     const zFrontAtX = zBack + totalDepth * domeFactor;
-    const coilLocalDepth = Math.max(0.06, zFrontAtX - zBack);
+    const coilLocalDepth = Math.max(0.08, zFrontAtX - zBack);
 
-    // Generous rounded hemispherical caps on outer flanks so ends curve smoothly into wall
+    // True full rounded pillow/hemisphere caps on outer flanks (zero boxy chopped cylinder ends!)
     let capScaleY = 1.0;
     let capScaleZ = 1.0;
-    const edgeDistL = roundLeft ? u : 1;
-    const edgeDistR = roundRight ? 1 - u : 1;
-    const edgeMin = Math.min(edgeDistL, edgeDistR);
-    const capZone = 0.24;
-    if (edgeMin < capZone) {
-      const k = edgeMin / capZone;
-      const dome = Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)));
-      capScaleY = 0.64 + 0.36 * dome;
-      capScaleZ = 0.30 + 0.70 * dome;
+    const distFromLeftPx = roundLeft ? Math.max(0, dx - dxStart) : 99;
+    const distFromRightPx = roundRight ? Math.max(0, dxEnd - dx) : 99;
+    const distFromCap = Math.min(distFromLeftPx, distFromRightPx);
+    const capLen = Math.min(0.095, halfH * 1.72);
+    if (distFromCap < capLen) {
+      const k = Math.max(0, distFromCap / capLen);
+      const pillow = Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)));
+      capScaleY = 0.14 + 0.86 * pillow;
+      capScaleZ = 0.18 + 0.82 * pillow;
     }
 
     const rY = halfH * capScaleY;
-    const frontBulge = Math.min(0.105, coilLocalDepth * 0.48) * capScaleZ;
+    const frontBulge = Math.min(0.115, coilLocalDepth * 0.56) * capScaleZ;
 
-    // Gentle upward convex arc across the coil so every row curves like a handcrafted skep
-    const centerLift = Math.pow(Math.max(0, 1 - s * s), 0.78) * 0.022;
+    // Graceful downward rainbow arch across X matching the smiling skep rows in the photo
+    const rowY = yCenter - arcDrop * Math.pow(s, 1.82);
 
     for (let iv = 0; iv <= segV; iv++) {
-      const v = iv / segV; // 0 = bottom crease, 0.5 = front crest, 1 = top crease
-      const angle = (v - 0.5) * Math.PI * 1.18; // deeper wrap into rounded shadow grooves
+      const v = iv / segV; // 0 = bottom tucked crease, 0.5 = plump front crest, 1 = top crease
+      const angle = (v - 0.5) * Math.PI * 1.24;
 
       const sinA = Math.sin(angle);
       const cosA = Math.cos(angle);
 
-      // Plump rounded bolster cross-section
-      const yOffset = Math.sign(sinA) * Math.pow(Math.abs(sinA), 0.90) * rY;
-      const zOffset = Math.pow(Math.max(0, cosA), 0.66) * frontBulge;
+      // Plump rounded sausage/bolster cross-section
+      const yOffset = Math.sign(sinA) * Math.pow(Math.abs(sinA), 0.94) * rY;
+      const zOffset = Math.pow(Math.max(0, cosA), 0.62) * frontBulge;
 
-      const py = yCenter + yOffset + centerLift * Math.max(0.25, cosA);
-      const baseZ = zFrontAtX - frontBulge * 0.68;
+      const py = rowY + yOffset;
+      const baseZ = zFrontAtX - frontBulge * 0.78;
       const pz = Math.max(zBack, baseZ + zOffset);
 
       const uTex = Math.min(1, Math.max(0, (dx + halfW) / (2 * halfW)));
@@ -520,8 +532,8 @@ function createSculptedCoilGeometry(params: {
       [cx, yCenter + (cy - yCenter) * 0.88, zBack],
       [cx, cy, cz],
       [ax, ay, az],
-      [0.24, 0.08],
-      [0.28, 0.14]
+      [0.48, 0.24],
+      [0.52, 0.30]
     );
 
     const aTop = iu * stride + segV;
@@ -533,19 +545,19 @@ function createSculptedCoilGeometry(params: {
       [tax, yCenter + (tay - yCenter) * 0.88, zBack],
       [tax, tay, taz],
       [tcx, tcy, tcz],
-      [0.28, 0.86],
-      [0.24, 0.92]
+      [0.52, 0.70],
+      [0.48, 0.76]
     );
   }
 
-  // Solid end-caps (outward normals) matched to warm coil yellow
+  // Solid end-caps (outward normals) matched to master darkened golden-yellow
   const buildSideCap = (iu: number, flip: boolean) => {
     const centerBase = positions.length / 3;
     const first = iu * stride;
     const xEdge = positions[first * 3];
     const ySum = (positions[first * 3 + 1] + positions[(first + segV) * 3 + 1]) * 0.5;
     positions.push(xEdge, ySum, zBack);
-    uvs.push(0.28, 0.45);
+    uvs.push(0.5, 0.42);
     for (let iv = 0; iv < segV; iv++) {
       const i0 = iu * stride + iv;
       const i1 = i0 + 1;
@@ -597,9 +609,9 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
       roughnessMap: coilTex.roughnessMap,
       roughness: 1.0,
       bumpMap: coilTex.bumpMap,
-      bumpScale: 0.0028,
+      bumpScale: 0.0016,
       metalness: 0.02,
-      envMapIntensity: 0.48,
+      envMapIntensity: 0.42,
     })
   );
 
@@ -610,19 +622,19 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
     new THREE.MeshStandardMaterial({
       map: frameWoodTex.map,
       bumpMap: frameWoodTex.bumpMap,
-      bumpScale: 0.0022,
+      bumpScale: 0.0016,
       roughness: 0.72,
       metalness: 0.02,
-      envMapIntensity: 0.48,
+      envMapIntensity: 0.42,
     })
   );
 
   const frameEdgeMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x9e5d06,
-      roughness: 0.78,
+      color: 0xa87809,
+      roughness: 0.72,
       metalness: 0.02,
-      envMapIntensity: 0.48,
+      envMapIntensity: 0.42,
     })
   );
 
@@ -633,10 +645,10 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
     new THREE.MeshStandardMaterial({
       map: nicheWoodTex.map,
       bumpMap: nicheWoodTex.bumpMap,
-      bumpScale: 0.002,
-      roughness: 0.80,
-      metalness: 0.0,
-      envMapIntensity: 0.48,
+      bumpScale: 0.0016,
+      roughness: 0.72,
+      metalness: 0.02,
+      envMapIntensity: 0.42,
     })
   );
 
@@ -655,25 +667,75 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
     })
   );
 
-  // --- 1. Nine Plump, Deeply Curved Golden-Honey 3D Beehive Coils ---
+  // --- 0. Clean Solid Flat Backing Wall Plate (hides jagged old GLB scalloped cutouts) ---
+  const backWallShape = new THREE.Shape();
+  const bwHalf = 0.556;
+  const bwBot = -0.22;
+  backWallShape.moveTo(COMB_CX - bwHalf, bwBot);
+  backWallShape.lineTo(COMB_CX + bwHalf, bwBot);
+  backWallShape.lineTo(COMB_CX + bwHalf, signInnerY(bwHalf) + 0.012);
+  for (let i = 28; i >= 0; i--) {
+    const dx = -bwHalf + (i / 28) * (bwHalf * 2);
+    backWallShape.lineTo(COMB_CX + dx, signInnerY(dx) + 0.012);
+  }
+  backWallShape.closePath();
+
+  const backWallGeo = track(
+    new THREE.ExtrudeGeometry(backWallShape, {
+      depth: 0.022,
+      bevelEnabled: false,
+      curveSegments: 24,
+    })
+  );
+  backWallGeo.computeBoundingBox();
+  const bwb = backWallGeo.boundingBox!;
+  const bwPos = backWallGeo.attributes.position as THREE.BufferAttribute;
+  const bwUv = backWallGeo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < bwPos.count; i++) {
+    bwUv.setXY(
+      i,
+      (bwPos.getX(i) - bwb.min.x) / Math.max(0.001, bwb.max.x - bwb.min.x),
+      (bwPos.getY(i) - bwb.min.y) / Math.max(0.001, bwb.max.y - bwb.min.y)
+    );
+  }
+  bwUv.needsUpdate = true;
+
+  const backWallMat = track(
+    new THREE.MeshStandardMaterial({
+      map: frameWoodTex.map,
+      bumpMap: frameWoodTex.bumpMap,
+      bumpScale: 0.0012,
+      roughness: 0.72,
+      metalness: 0.02,
+      envMapIntensity: 0.42,
+    })
+  );
+  const backWallMesh = new THREE.Mesh(backWallGeo, [backWallMat, frameEdgeMat]);
+  backWallMesh.position.z = WALL_Z_BACK - 0.010;
+  backWallMesh.receiveShadow = true;
+  backWallMesh.name = 'BeeCombCleanBackingWall';
+  group.add(backWallMesh);
+
+  // --- 1. Nine Plump, Smoothly Bowed, Pillow-Ended Golden-Yellow Skep Rolls ---
   interface CoilSpec {
     yCenter: number;
     halfH: number;
     halfW: number;
+    arcDrop: number;
     zPeak: number;
     splitAroundArch: boolean;
   }
 
   const coils: CoilSpec[] = [
-    { yCenter: -0.028, halfH: 0.052, halfW: 0.496, zPeak: -0.012, splitAroundArch: true },
-    { yCenter: +0.060, halfH: 0.052, halfW: 0.518, zPeak: -0.004, splitAroundArch: true },
-    { yCenter: +0.149, halfH: 0.052, halfW: 0.514, zPeak: -0.002, splitAroundArch: true },
-    { yCenter: +0.238, halfH: 0.052, halfW: 0.492, zPeak: -0.006, splitAroundArch: true },
-    { yCenter: +0.327, halfH: 0.052, halfW: 0.456, zPeak: -0.016, splitAroundArch: true },
-    { yCenter: +0.415, halfH: 0.052, halfW: 0.412, zPeak: -0.032, splitAroundArch: false },
-    { yCenter: +0.503, halfH: 0.052, halfW: 0.352, zPeak: -0.060, splitAroundArch: false },
-    { yCenter: +0.591, halfH: 0.052, halfW: 0.278, zPeak: -0.098, splitAroundArch: false },
-    { yCenter: +0.678, halfH: 0.053, halfW: 0.194, zPeak: -0.148, splitAroundArch: false },
+    { yCenter: -0.024, halfH: 0.050, halfW: 0.456, arcDrop: 0.012, zPeak: -0.044, splitAroundArch: true },
+    { yCenter: +0.058, halfH: 0.052, halfW: 0.492, arcDrop: 0.018, zPeak: -0.026, splitAroundArch: true },
+    { yCenter: +0.144, halfH: 0.053, halfW: 0.480, arcDrop: 0.028, zPeak: -0.018, splitAroundArch: true },
+    { yCenter: +0.232, halfH: 0.053, halfW: 0.454, arcDrop: 0.040, zPeak: -0.016, splitAroundArch: true },
+    { yCenter: +0.320, halfH: 0.053, halfW: 0.420, arcDrop: 0.054, zPeak: -0.020, splitAroundArch: true },
+    { yCenter: +0.408, halfH: 0.053, halfW: 0.386, arcDrop: 0.068, zPeak: -0.032, splitAroundArch: false },
+    { yCenter: +0.494, halfH: 0.052, halfW: 0.340, arcDrop: 0.064, zPeak: -0.054, splitAroundArch: false },
+    { yCenter: +0.580, halfH: 0.050, halfW: 0.278, arcDrop: 0.050, zPeak: -0.084, splitAroundArch: false },
+    { yCenter: +0.684, halfH: 0.052, halfW: 0.194, arcDrop: 0.036, zPeak: -0.122, splitAroundArch: false },
   ];
 
   const coilsGroup = new THREE.Group();
@@ -687,14 +749,15 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
           yCenter: c.yCenter,
           halfH: c.halfH,
           halfW: c.halfW,
+          arcDrop: c.arcDrop,
           dxStart: -c.halfW,
           dxEnd: c.halfW,
           zPeak: c.zPeak,
           zBack: WALL_Z_BACK,
           roundLeft: true,
           roundRight: true,
-          segU: 52,
-          segV: 28,
+          segU: 64,
+          segV: 34,
         })
       );
       const mesh = new THREE.Mesh(geo, coilMat);
@@ -703,22 +766,24 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
       mesh.name = `BeeCombCoil_${idx + 1}`;
       coilsGroup.add(mesh);
     } else {
-      const archInnerRefY = Math.max(ARCH_CENTER_Y, c.yCenter - c.halfH * 0.45);
-      const innerX = Math.max(0.115, archOuterHalfW(archInnerRefY) - 0.048);
+      // Tuck inner end cleanly INSIDE the arched window trim so no boxy stub or gap ever shows
+      const archInnerRefY = Math.max(ARCH_CENTER_Y, c.yCenter + c.halfH * 0.45);
+      const innerX = Math.max(0.065, archOuterHalfW(archInnerRefY) - 0.055);
 
       const leftGeo = track(
         createSculptedCoilGeometry({
           yCenter: c.yCenter,
           halfH: c.halfH,
           halfW: c.halfW,
+          arcDrop: c.arcDrop,
           dxStart: -c.halfW,
           dxEnd: -innerX,
           zPeak: c.zPeak,
           zBack: WALL_Z_BACK,
           roundLeft: true,
           roundRight: false,
-          segU: 28,
-          segV: 28,
+          segU: 34,
+          segV: 34,
         })
       );
       const leftMesh = new THREE.Mesh(leftGeo, coilMat);
@@ -732,14 +797,15 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
           yCenter: c.yCenter,
           halfH: c.halfH,
           halfW: c.halfW,
+          arcDrop: c.arcDrop,
           dxStart: innerX,
           dxEnd: c.halfW,
           zPeak: c.zPeak,
           zBack: WALL_Z_BACK,
           roundLeft: false,
           roundRight: true,
-          segU: 28,
-          segV: 28,
+          segU: 34,
+          segV: 34,
         })
       );
       const rightMesh = new THREE.Mesh(rightGeo, coilMat);
@@ -841,10 +907,35 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
   frameMesh.name = 'BeeCombArchTrimFrame';
   group.add(frameMesh);
 
-  // --- 4. Brushed-Chrome Dome Bolts & Curved Arch Rivets ---
+  // Fine stepped inner decorative groove molding matching bee_hive_1d824013.jpg
+  const innerLipShape = new THREE.Shape();
+  const lipOut = ARCH_R_IN + 0.008;
+  innerLipShape.moveTo(COMB_CX - lipOut, SHELF_TOP_Y);
+  innerLipShape.lineTo(COMB_CX - ARCH_R_IN, SHELF_TOP_Y);
+  innerLipShape.lineTo(COMB_CX - ARCH_R_IN, ARCH_CENTER_Y);
+  innerLipShape.absarc(COMB_CX, ARCH_CENTER_Y, ARCH_R_IN, Math.PI, 0, true);
+  innerLipShape.lineTo(COMB_CX + ARCH_R_IN, SHELF_TOP_Y);
+  innerLipShape.lineTo(COMB_CX + lipOut, SHELF_TOP_Y);
+  innerLipShape.lineTo(COMB_CX + lipOut, ARCH_CENTER_Y);
+  innerLipShape.absarc(COMB_CX, ARCH_CENTER_Y, lipOut, 0, Math.PI, false);
+  innerLipShape.lineTo(COMB_CX - lipOut, SHELF_TOP_Y);
+
+  const innerLipGeo = track(
+    new THREE.ExtrudeGeometry(innerLipShape, {
+      depth: 0.006,
+      bevelEnabled: false,
+      curveSegments: 36,
+    })
+  );
+  const innerLipMesh = new THREE.Mesh(innerLipGeo, frameEdgeMat);
+  innerLipMesh.position.z = FRAME_Z_FRONT + 0.0012;
+  innerLipMesh.name = 'BeeCombArchInnerMolding';
+  group.add(innerLipMesh);
+
+  // --- 4. Brushed-Chrome Dome Bolts (5 matching photo!) & Curved Arch Rivets ---
   const washerGeo = track(new THREE.CylinderGeometry(0.0155, 0.0175, 0.0038, 20));
   const boltGeo = track(new THREE.SphereGeometry(0.0112, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58));
-  const rivetGeo = track(new THREE.SphereGeometry(0.0048, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55));
+  const rivetGeo = track(new THREE.SphereGeometry(0.0046, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55));
 
   const addBolt = (x: number, y: number, z: number, scale = 1, name = 'Bolt') => {
     const bg = new THREE.Group();
@@ -868,14 +959,15 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
   const midR = (ARCH_R_IN + ARCH_R_OUT) * 0.5;
   const boltZ = FRAME_Z_FRONT + 0.0052;
 
+  // Authentic 5-bolt layout matching bee_hive_1d824013.jpg (top center + 2 springline + 2 lower)
   addBolt(COMB_CX, ARCH_CENTER_Y + midR, boltZ, 0.96, 'ArchBolt_Top');
   [-1, 1].forEach((side) => {
-    addBolt(COMB_CX + side * midR, ARCH_CENTER_Y + 0.045, boltZ, 0.92, `ArchBolt_Upper_${side}`);
-    addBolt(COMB_CX + side * midR, ARCH_CENTER_Y - 0.032, boltZ, 0.92, `ArchBolt_Mid_${side}`);
-    addBolt(COMB_CX + side * midR, SHELF_TOP_Y + 0.028, boltZ, 0.92, `ArchBolt_Low_${side}`);
+    addBolt(COMB_CX + side * midR, ARCH_CENTER_Y + 0.012, boltZ, 0.94, `ArchBolt_Mid_${side}`);
+    addBolt(COMB_CX + side * midR, SHELF_TOP_Y + 0.032, boltZ, 0.94, `ArchBolt_Low_${side}`);
   });
 
-  const rivetAngles = [0.22, 0.44, 0.66, 0.88, 1.12, 1.34, Math.PI - 1.34, Math.PI - 1.12, Math.PI - 0.88, Math.PI - 0.66, Math.PI - 0.44, Math.PI - 0.22];
+  // Evenly spaced crisp silver rivets along upper arch curve & vertical sides
+  const rivetAngles = [0.22, 0.48, 0.74, 1.00, 1.28, Math.PI - 1.28, Math.PI - 1.00, Math.PI - 0.74, Math.PI - 0.48, Math.PI - 0.22];
   rivetAngles.forEach((ang, i) => {
     const r = new THREE.Mesh(rivetGeo, boltHeadMat);
     r.rotation.x = Math.PI / 2;
@@ -886,6 +978,12 @@ export function buildRefinedBeeComb(anisotropy: number): BeeCombResult {
     );
     r.name = `ArchRivet_${i + 1}`;
     group.add(r);
+  });
+  [-1, 1].forEach((side) => {
+    const rSide = new THREE.Mesh(rivetGeo, boltHeadMat);
+    rSide.rotation.x = Math.PI / 2;
+    rSide.position.set(COMB_CX + side * midR, (ARCH_CENTER_Y + SHELF_TOP_Y) * 0.5 + 0.012, boltZ + 0.0005);
+    group.add(rSide);
   });
 
   // --- 5. Beveled Front Shelf Plank + 2 Chrome Bolts ---
