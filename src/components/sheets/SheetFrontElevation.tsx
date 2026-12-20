@@ -33,7 +33,7 @@ export const SheetFrontElevation: React.FC<Props> = ({
 
   const t1 = config.primaryPlyMm;
   const winR = DATUMS.WINDOW_ARCH_R * s;
-  const topArchR = 560 * s;
+  const topArchR = DATUMS.BACKDROP_ARCH_R * s;
 
   // Centered 680mm Backdrop Panel (X = 160..840 mm, leaving outer flanks open behind flora zones)
   const backdropPath = `
@@ -55,24 +55,25 @@ export const SheetFrontElevation: React.FC<Props> = ({
   const highlightStroke = (id: string, defaultStroke: string, defaultW = 1.4) =>
     selectedPartId === id ? { stroke: p.puppetAccent, strokeWidth: defaultW + 1.4 } : { stroke: defaultStroke, strokeWidth: defaultW };
 
-  // 4 upper arched beehive coils + 5 horizontal flanking roll pairs = 9 tiers
+  // 4 upper arched beehive coils + 5 horizontal flanking roll pairs = 9 tiers (exact 610 × 590 mm, Y=840..1430)
   const crownTiers = [
-    { yBot: 1320, h: 52, w: 205, dip: 10 },
-    { yBot: 1266, h: 56, w: 345, dip: 15 },
-    { yBot: 1210, h: 58, w: 465, dip: 20 },
-    { yBot: 1152, h: 60, w: 560, dip: 24 },
+    { yBot: 1360, h: 70, w: 220, dip: 10 },
+    { yBot: 1290, h: 70, w: 345, dip: 14 },
+    { yBot: 1220, h: 70, w: 455, dip: 18 },
+    { yBot: 1150, h: 70, w: 545, dip: 22 },
   ];
 
   const sidePairs = [
-    { yBot: 1094, h: 58, w: 128 },
-    { yBot: 1034, h: 58, w: 134 },
-    { yBot: 974, h: 58, w: 136 },
-    { yBot: 914, h: 58, w: 132 },
-    { yBot: 854, h: 58, w: 124 },
+    { yBot: 1088, h: 62, w: 112 },
+    { yBot: 1026, h: 62, w: 118 },
+    { yBot: 964, h: 62, w: 120 },
+    { yBot: 902, h: 62, w: 116 },
+    { yBot: 840, h: 62, w: 108 },
   ];
 
-  // 7 silver dome bolts evenly around window arch reveal rim
+  // 7 silver dome bolts evenly around window arch reveal rim + 10 decorative small arch rivets between them
   const archBoltAngles = [180, 145, 115, 90, 65, 35, 0];
+  const archRivetAngles = [168, 156, 134, 124, 106, 98, 82, 74, 56, 46, 24, 12];
 
   return (
     <CadSheetFrame
@@ -83,10 +84,10 @@ export const SheetFrontElevation: React.FC<Props> = ({
       scaleLabel="1 : 2.2 (A3)"
       config={config}
     >
-      <text x={fx(500)} y="82" textAnchor="middle" fontSize="14" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif" fill={p.ink}>
+      <text x={fx(500)} y="62" textAnchor="middle" fontSize="14" fontWeight="700" fontFamily="Plus Jakarta Sans, sans-serif" fill={p.ink}>
         FRONT ORTHOGRAPHIC ELEVATION — EXACT CLIENT STRUCTURE (SCALE 1:2.2)
       </text>
-      <line x1={fx(150)} y1="88" x2={fx(850)} y2="88" stroke={p.ink} strokeWidth="1" />
+      <line x1={fx(150)} y1="68" x2={fx(850)} y2="68" stroke={p.ink} strokeWidth="1" />
 
       {/* Floor Datum Line */}
       <line x1={fx(-110)} y1={fy(0)} x2={fx(1110)} y2={fy(0)} stroke={p.ink} strokeWidth="1.5" />
@@ -234,6 +235,13 @@ export const SheetFrontElevation: React.FC<Props> = ({
         className="cursor-pointer"
         onClick={() => onSelectPart('P-06')}
       />
+      {/* Small Decorative Silver Arch Rivets between Bolts */}
+      {archRivetAngles.map((deg) => {
+        const rad = (deg * Math.PI) / 180;
+        const rx = 500 + Math.cos(rad) * 199;
+        const ry = DATUMS.WINDOW_JAMB_TOP_Y + Math.sin(rad) * 199;
+        return <circle key={`r-${deg}`} cx={fx(rx)} cy={fy(ry)} r="1.45" fill="#F1F5F9" stroke="#64748B" strokeWidth="0.5" />;
+      })}
       {/* 7 Silver Carriage Bolts along Arch Rim */}
       {archBoltAngles.map((deg) => {
         const rad = (deg * Math.PI) / 180;
@@ -251,10 +259,10 @@ export const SheetFrontElevation: React.FC<Props> = ({
       <path d={windowPath} fill={theme === 'cyanotype' ? '#071B30' : '#D98E34'} fillOpacity={theme === 'cyanotype' ? '1' : '0.32'} stroke={p.ink} strokeWidth="1.8" />
       <path d={windowPath} fill={`url(#curtain-hatch-${theme})`} opacity="0.45" />
 
-      {/* P-03 Clean Straight Sill Bar + 2 Silver Bolts + P-04 Corbels */}
+      {/* P-03 Clean Straight Sill Bar + 2 Silver Bolts + P-04 Corbels (72×108 mm centered at X=348 & X=652) */}
       <g className="cursor-pointer" onClick={() => onSelectPart('P-04')}>
-        <path d={`M ${fx(320)} ${fy(812)} L ${fx(375)} ${fy(812)} L ${fx(375)} ${fy(725)} Q ${fx(365)} ${fy(705)} ${fx(330)} ${fy(705)} Z`} fill={p.woodFill} {...highlightStroke('P-04', p.ink, 1.3)} />
-        <path d={`M ${fx(680)} ${fy(812)} L ${fx(625)} ${fy(812)} L ${fx(625)} ${fy(725)} Q ${fx(635)} ${fy(705)} ${fx(670)} ${fy(705)} Z`} fill={p.woodFill} {...highlightStroke('P-04', p.ink, 1.3)} />
+        <path d={`M ${fx(312)} ${fy(812)} L ${fx(384)} ${fy(812)} L ${fx(384)} ${fy(724)} Q ${fx(374)} ${fy(704)} ${fx(348)} ${fy(704)} Q ${fx(322)} ${fy(704)} ${fx(312)} ${fy(724)} Z`} fill={p.woodFill} {...highlightStroke('P-04', p.ink, 1.3)} />
+        <path d={`M ${fx(688)} ${fy(812)} L ${fx(616)} ${fy(812)} L ${fx(616)} ${fy(724)} Q ${fx(626)} ${fy(704)} ${fx(652)} ${fy(704)} Q ${fx(678)} ${fy(704)} ${fx(688)} ${fy(724)} Z`} fill={p.woodFill} {...highlightStroke('P-04', p.ink, 1.3)} />
       </g>
       <g className="cursor-pointer" onClick={() => onSelectPart('P-03')}>
         <rect x={fx(270)} y={fy(840)} width={460 * s} height={28 * s} rx="2" fill={p.woodFill} {...highlightStroke('P-03', p.ink, 1.5)} />
@@ -263,28 +271,29 @@ export const SheetFrontElevation: React.FC<Props> = ({
         <circle cx={fx(652)} cy={fy(826)} r="4" fill="#E2E8F0" stroke="#475569" strokeWidth="1" />
       </g>
 
-      {/* P-07 Clean Curved "BEE GARDEN" Arch Header (NO Bee Kind plaque, NO cartoon bees, 4 silver bolts) */}
+      {/* P-07 Clean Curved "BEE GARDEN" Arch Header (860×245 mm, Y=1555..1800, crowning flush with OVERALL_H=1800) */}
       <g className="cursor-pointer" onClick={() => onSelectPart('P-07')}>
         <path
           d={`
-            M ${fx(85)} ${fy(1545)}
-            A ${640 * s} ${640 * s} 0 0 1 ${fx(915)} ${fy(1545)}
-            L ${fx(835)} ${fy(1445)}
-            A ${505 * s} ${505 * s} 0 0 0 ${fx(165)} ${fy(1445)}
+            M ${fx(70)} ${fy(1647)}
+            A ${680 * s} ${680 * s} 0 0 1 ${fx(930)} ${fy(1647)}
+            L ${fx(865)} ${fy(1555)}
+            A ${580 * s} ${580 * s} 0 0 0 ${fx(135)} ${fy(1555)}
             Z
           `}
           fill={p.signFill}
           {...highlightStroke('P-07', p.ink, 1.8)}
         />
         <defs>
-          <path id="cleanBeeGardenArc" d={`M ${fx(145)} ${fy(1522)} A ${555 * s} ${555 * s} 0 0 1 ${fx(855)} ${fy(1522)}`} />
+          <path id="cleanBeeGardenArc" d={`M ${fx(135)} ${fy(1624)} A ${630 * s} ${630 * s} 0 0 1 ${fx(865)} ${fy(1624)}`} />
         </defs>
         <text
           fontSize="36"
           fontWeight="800"
           letterSpacing="3"
+          dominantBaseline="central"
           fontFamily="Plus Jakarta Sans, sans-serif"
-          fill={p.greenAccent}
+          fill={theme === 'cyanotype' ? p.ink : '#121212'}
           className="cursor-pointer"
           onClick={(e) => {
             e.stopPropagation();
@@ -297,10 +306,10 @@ export const SheetFrontElevation: React.FC<Props> = ({
         </text>
         {/* 4 Silver Mounting Bolts at sign corners */}
         {[
-          [116, 1552],
-          [175, 1482],
-          [884, 1552],
-          [825, 1482],
+          [122, 1656],
+          [158, 1598],
+          [878, 1656],
+          [842, 1598],
         ].map(([bx, by], i) => (
           <g key={i}>
             <circle cx={fx(bx)} cy={fy(by)} r="4.5" fill="#E2E8F0" stroke="#475569" strokeWidth="1" />
@@ -339,13 +348,13 @@ export const SheetFrontElevation: React.FC<Props> = ({
         <ellipse cx={fx(220)} cy={fy(146)} rx="7" ry="3.5" transform={`rotate(-30 ${fx(220)} ${fy(146)})`} fill="#256630" />
       </g>
 
-      {/* Center Walkway 4 Stepping Disc Positioning Zones */}
+      {/* Center Walkway 4 Stepping Disc Positioning Zones (centered on CL X=500) */}
       {showDecor && (
         <g opacity="0.9">
           {[56, 98, 140, 182].map((ym, i) => (
-            <ellipse key={i} cx={fx(535)} cy={fy(ym)} rx={74 * s} ry={16 * s} fill={p.sectionFill} stroke="#78716C" strokeWidth="1.1" strokeDasharray="4 3" />
+            <ellipse key={i} cx={fx(500)} cy={fy(ym)} rx={74 * s} ry={16 * s} fill={p.sectionFill} stroke="#78716C" strokeWidth="1.1" strokeDasharray="4 3" />
           ))}
-          <text x={fx(535)} y={fy(32)} textAnchor="middle" fontSize="7" fontFamily="IBM Plex Mono, monospace" fill={p.inkMuted}>
+          <text x={fx(500)} y={fy(32)} textAnchor="middle" fontSize="7" fontFamily="IBM Plex Mono, monospace" fill={p.inkMuted}>
             4× STEPPING DISC POSITIONS
           </text>
           {/* Minor Bug Accent Markers */}
@@ -395,11 +404,11 @@ export const SheetFrontElevation: React.FC<Props> = ({
       {showDimensions && (
         <g>
           <DimH x1={fx(0)} x2={fx(1000)} yAnchor={fy(0)} yDim={fy(-115)} label="1000 mm (100 cm)" sublabel="OVERALL WIDTH" color={p.dimColor} bg={p.bg} bold />
-          <DimH x1={fx(DATUMS.BACKDROP_X1)} x2={fx(DATUMS.BACKDROP_X2)} yAnchor={fy(1800)} yDim={fy(1885)} label="680 mm PANEL" color={p.dimColor} bg={p.bg} />
-          <DimH x1={fx(315)} x2={fx(685)} yAnchor={fy(915)} yDim={fy(1010)} label="370 mm" color="#FFFFFF" bg="#1E293B" bold />
+          <DimH x1={fx(DATUMS.BACKDROP_X1)} x2={fx(DATUMS.BACKDROP_X2)} yAnchor={fy(DATUMS.BACKDROP_TOP_Y)} yDim={fy(1865)} label="680 mm PANEL" color={p.dimColor} bg={p.bg} />
+          <DimH x1={fx(315)} x2={fx(685)} yAnchor={fy(840)} yDim={fy(905)} label="370 mm" color="#FFFFFF" bg="#1E293B" bold />
           <DimV y1={fy(0)} y2={fy(1800)} xAnchor={fx(1000)} xDim={fx(1210)} label="1800 mm" sublabel="OVERALL HEIGHT" color={p.dimColor} bg={p.bg} bold />
           <DimV y1={fy(0)} y2={fy(DATUMS.SILL_TOP_Y)} xAnchor={fx(1000)} xDim={fx(1095)} label="840 mm" sublabel="SILL TOP" color={p.dimColor} bg={p.bg} />
-          <DimV y1={fy(DATUMS.SILL_TOP_Y)} y2={fy(DATUMS.WINDOW_CROWN_Y)} xAnchor={fx(590)} xDim={fx(615)} label="240 mm" color="#FFFFFF" bg="#1E293B" bold />
+          <DimV y1={fy(DATUMS.SILL_TOP_Y)} y2={fy(DATUMS.WINDOW_CROWN_Y)} xAnchor={fx(570)} xDim={fx(628)} label="240 mm" color="#FFFFFF" bg="#1E293B" bold />
           <DimV y1={fy(0)} y2={fy(DATUMS.GATE_H)} xAnchor={fx(0)} xDim={fx(-115)} label="400 mm" sublabel="GATE HEIGHT" color={p.dimColor} bg={p.bg} bold />
         </g>
       )}
@@ -407,16 +416,16 @@ export const SheetFrontElevation: React.FC<Props> = ({
       {/* Part Balloons */}
       {showBalloons && (
         <g>
-          <PartBalloon num={7} partId="P-07" tx={fx(185)} ty={fy(1585)} bx={fx(-75)} by={fy(1615)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={5} partId="P-05" tx={fx(660)} ty={fy(1210)} bx={fx(1080)} by={fy(1225)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={2} partId="P-02" tx={fx(225)} ty={fy(1355)} bx={fx(-75)} by={fy(1355)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={6} partId="P-06" tx={fx(298)} ty={fy(965)} bx={fx(-75)} by={fy(965)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={3} partId="P-03" tx={fx(275)} ty={fy(826)} bx={fx(-75)} by={fy(826)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={4} partId="P-04" tx={fx(348)} ty={fy(745)} bx={fx(-75)} by={fy(725)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={15} partId="P-18" tx={fx(355)} ty={fy(340)} bx={fx(-75)} by={fy(465)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={16} partId="P-19" tx={fx(165)} ty={fy(220)} bx={fx(-115)} by={fy(280)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={10} partId="P-10" tx={fx(18)} ty={fy(180)} bx={fx(-115)} by={fy(110)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={1} partId="P-01" tx={fx(860)} ty={fy(16)} bx={fx(1080)} by={fy(75)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={7} partId="P-07" tx={fx(148)} ty={fy(1655)} bx={fx(-115)} by={fy(1665)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={5} partId="P-05" tx={fx(675)} ty={fy(1255)} bx={fx(1065)} by={fy(1255)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={2} partId="P-02" tx={fx(225)} ty={fy(1450)} bx={fx(-115)} by={fy(1450)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={6} partId="P-06" tx={fx(298)} ty={fy(965)} bx={fx(-115)} by={fy(965)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={3} partId="P-03" tx={fx(275)} ty={fy(826)} bx={fx(-115)} by={fy(826)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={4} partId="P-04" tx={fx(348)} ty={fy(745)} bx={fx(-115)} by={fy(725)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={15} partId="P-18" tx={fx(355)} ty={fy(340)} bx={fx(-215)} by={fy(465)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={16} partId="P-19" tx={fx(165)} ty={fy(220)} bx={fx(-215)} by={fy(280)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={10} partId="P-10" tx={fx(18)} ty={fy(180)} bx={fx(-215)} by={fy(110)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={1} partId="P-01" tx={fx(860)} ty={fy(16)} bx={fx(1065)} by={fy(75)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
         </g>
       )}
 
@@ -499,15 +508,15 @@ export const SheetFrontElevation: React.FC<Props> = ({
           </text>
           <text x="28" y="83">• Centered 680 × 1788 mm honey-oak backdrop (X=160–840 mm).</text>
           <text x="28" y="101">• Full 1000 × {config.depthMm} mm plinth deck with raised front threshold beam.</text>
-          <text x="28" y="119">• Clean curved &quot;BEE GARDEN&quot; banner with 4 silver corner bolts.</text>
+          <text x="28" y="119">• Clean curved &quot;BEE GARDEN&quot; banner (black 3D letters) + 4 corner bolts.</text>
           <text x="28" y="137">• Removed: &quot;Bee Kind&quot; sub-banner, corner bees &amp; flight trails.</text>
 
           <text x="18" y="168" fontWeight="700" fill={p.accent}>
             2. PUPPET STAGE &amp; 9-TIER BEEHIVE DOME
           </text>
-          <text x="28" y="187">• 4 arched upper yellow tiers + 5 horizontal flanking coil pairs.</text>
-          <text x="28" y="205">• Window arch reveal (P-06) with 7 silver dome bolts (370×240 clear).</text>
-          <text x="28" y="223">• Clean straight sill bar (P-03) with 2 silver bolts + twin corbels.</text>
+          <text x="28" y="187">• 4 arched upper yellow tiers + 5 flanking coil pairs (610×590 mm).</text>
+          <text x="28" y="205">• Window arch (P-06): 7 silver bolts + arch rivets (370×240 clear).</text>
+          <text x="28" y="223">• Clean straight sill (P-03, 28mm) + 2 bolts + corbels @ X=348/652.</text>
 
           <text x="18" y="254" fontWeight="700" fill={p.accent}>
             3. LEFT STRUCTURAL PROPS

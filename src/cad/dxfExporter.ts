@@ -58,8 +58,8 @@ export function generateBoothDxf(config: BoothConfig): string {
   addLine('CUT_PRIMARY_PLY', DATUMS.BACKDROP_X1, t1, DATUMS.BACKDROP_X2, t1);
   addLine('CUT_PRIMARY_PLY', DATUMS.BACKDROP_X2, t1, DATUMS.BACKDROP_X2, DATUMS.BACKDROP_EDGE_Y);
 
-  const topCy = 1230;
-  const topR = 560;
+  const topR = DATUMS.BACKDROP_ARCH_R;
+  const topCy = DATUMS.BACKDROP_TOP_Y - topR;
   const topStartDeg = (Math.atan2(DATUMS.BACKDROP_EDGE_Y - topCy, DATUMS.BACKDROP_X2 - 500) * 180) / Math.PI;
   const topEndDeg = 180 - topStartDeg;
   addArc('CUT_PRIMARY_PLY', 500, topCy, topR, topStartDeg, topEndDeg);
@@ -106,31 +106,35 @@ export function generateBoothDxf(config: BoothConfig): string {
   addLine('CUT_PRIMARY_PLY', gusX + gusW, 400, gusX, 940);
   addText('ANNOTATIONS', gusX, 965, 16, `P-12 GUSSET ${gusW}x540x${t1}mm (QTY 2)`);
 
-  // 5. P-05 Beehive Stacked Skep Tiers (4 Crown + 5 Flanking Pairs = 9 Tier Levels)
+  // 5. P-05 Beehive Stacked Skep Tiers (4 Crown + 5 Flanking Pairs = 9 Tiers, 610×590mm envelope)
   const hiveX = 1480;
-  const crownWidths = [200, 340, 460, 560];
+  const crownWidths = [220, 345, 455, 545];
   crownWidths.forEach((tw, idx) => {
-    const ty = 1520 - idx * 54;
-    addRect('CUT_PRIMARY_PLY', hiveX - tw / 2, ty, tw, 48);
+    const ty = 1520 - idx * 70;
+    addRect('CUT_PRIMARY_PLY', hiveX - tw / 2, ty, tw, 64);
   });
-  for (let i = 0; i < 5; i++) {
-    const ty = 1260 - i * 54;
-    addRect('CUT_PRIMARY_PLY', hiveX - 295, ty, 110, 48);
-    addRect('CUT_PRIMARY_PLY', hiveX + 185, ty, 110, 48);
-  }
-  addText('ANNOTATIONS', hiveX - 220, 995, 16, 'P-05 BEEHIVE SKEP TIERS (4 CROWN + 5 SIDE PAIRS)');
+  const sideWidths = [112, 118, 120, 116, 108];
+  sideWidths.forEach((sw, i) => {
+    const ty = 1246 - i * 62;
+    addRect('CUT_PRIMARY_PLY', hiveX - 185 - sw, ty, sw, 58);
+    addRect('CUT_PRIMARY_PLY', hiveX + 185, ty, sw, 58);
+  });
+  addText('ANNOTATIONS', hiveX - 240, 965, 16, 'P-05 BEEHIVE SKEP TIERS (610x590, 4 CROWN + 5 SIDE PAIRS)');
 
-  // 6. P-07 Curved "BEE GARDEN" Arch Header (Clean single banner, 4 corner bolts)
+  // 6. P-07 Curved "BEE GARDEN" Arch Header (860×245mm, R680/R580, 4 corner bolts)
   const signCx = 2780;
   const signCy = 50;
-  addArc('CUT_9MM_PLY', signCx, signCy, 660, 48, 132);
-  addArc('CUT_9MM_PLY', signCx, signCy, 505, 48, 132);
-  // Corner mounting bolt holes
-  addCircle('CUT_9MM_PLY', signCx - 375, signCy + 420, 4);
-  addCircle('CUT_9MM_PLY', signCx - 340, signCy + 365, 4);
-  addCircle('CUT_9MM_PLY', signCx + 375, signCy + 420, 4);
-  addCircle('CUT_9MM_PLY', signCx + 340, signCy + 365, 4);
-  addText('ANNOTATIONS', signCx - 165, 340, 18, 'P-07 BEE GARDEN ARCH (9MM, 4 BOLTS)');
+  const signInCy = signCy - 15.75; // keeps inner apex at 1684.25 relative to outer apex 1800
+  addArc('CUT_9MM_PLY', signCx, signCy, 680, 50.8, 129.2);
+  addArc('CUT_9MM_PLY', signCx, signInCy, 580, 51, 129);
+  addLine('CUT_9MM_PLY', signCx - 430, signCy + 527, signCx - 365, signInCy + 450.75);
+  addLine('CUT_9MM_PLY', signCx + 430, signCy + 527, signCx + 365, signInCy + 450.75);
+  // Corner mounting bolt holes matching A-101 (X=122/158/842/878 => ±378 / ±342)
+  addCircle('CUT_9MM_PLY', signCx - 378, signCy + 536, 4);
+  addCircle('CUT_9MM_PLY', signCx - 342, signCy + 478, 4);
+  addCircle('CUT_9MM_PLY', signCx + 378, signCy + 536, 4);
+  addCircle('CUT_9MM_PLY', signCx + 342, signCy + 478, 4);
+  addText('ANNOTATIONS', signCx - 165, 340, 18, 'P-07 BEE GARDEN ARCH (860x245x9MM, 4 BOLTS)');
 
   // 7. P-18 Hollow Log Tunnel Kerf Panel & P-19 Stump Plaque
   addRect('KERF_BEND', 2380, 820, 660, 220);
@@ -139,11 +143,11 @@ export function generateBoothDxf(config: BoothConfig): string {
   addCircle('CUT_9MM_PLY', 2500, 1280, 110);
   addText('ANNOTATIONS', 2380, 1410, 16, 'P-19 STOP SMELL & NOTICE PLAQUE (9MM)');
 
-  // 8. P-03 Straight Sill Bar
+  // 8. P-03 Straight Sill Bar (bolts centered over P-04 corbels at ±152mm)
   addRect('CUT_PRIMARY_PLY', 1150, 1680, 460, 95);
-  addCircle('CUT_PRIMARY_PLY', 1240, 1728, 4);
-  addCircle('CUT_PRIMARY_PLY', 1520, 1728, 4);
-  addText('ANNOTATIONS', 1150, 1790, 16, 'P-03 STRAIGHT SILL BAR 460x95x28mm (2 BOLTS)');
+  addCircle('CUT_PRIMARY_PLY', 1228, 1728, 4);
+  addCircle('CUT_PRIMARY_PLY', 1532, 1728, 4);
+  addText('ANNOTATIONS', 1150, 1790, 16, 'P-03 STRAIGHT SILL BAR 460x95x28mm (2 BOLTS @ ±152MM)');
 
   push('0', 'ENDSEC', '0', 'EOF');
   return lines.join('\n');

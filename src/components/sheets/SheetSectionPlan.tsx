@@ -135,9 +135,9 @@ export const SheetSectionPlan: React.FC<Props> = ({
         onClick={() => onSelectPart('P-01')}
       />
 
-      {/* P-12 Triangular Stability Gusset (Z = 2*t1 .. config.depthMm - 15, Y = t1 .. 562) */}
+      {/* P-12 Triangular Stability Gusset (Z = 2*t1 .. config.depthMm - 15, Y = t1 .. 552, height 540 mm) */}
       <polygon
-        points={`${sx(2 * t1)},${sy(t1)} ${sx(config.depthMm - 15)},${sy(t1)} ${sx(2 * t1)},${sy(562)}`}
+        points={`${sx(2 * t1)},${sy(t1)} ${sx(config.depthMm - 15)},${sy(t1)} ${sx(2 * t1)},${sy(552)}`}
         fill={p.sectionFill}
         stroke={p.hiddenColor}
         strokeWidth="1.2"
@@ -170,19 +170,39 @@ export const SheetSectionPlan: React.FC<Props> = ({
       {/* Knob H-01 */}
       <circle cx={sx(config.depthMm * 0.55)} cy={sy(210)} r={19 * s} fill={p.ink} />
 
-      {/* P-05 Beehive 7 Stacked Horizontal Skep Rolls (Upper 5 Tiers + Side Tiers) */}
+      {/* P-05 Beehive 9-Tier Stacked Horizontal Skep Dome (Y=840..1430 matching A-101 exact heights) */}
       <g className="cursor-pointer" onClick={() => onSelectPart('P-05')}>
+        {/* 5 lower side flanking coil pairs (Y=840..1150) */}
         {[0, 1, 2, 3, 4].map((idx) => {
-          const yBot = 1086 + idx * 54;
-          const proj = 32 - idx * 2;
+          const yBot = 840 + idx * 62;
+          const proj = idx === 2 ? 32 : idx === 1 || idx === 3 ? 30 : 27;
           return (
             <rect
-              key={idx}
+              key={`s-${idx}`}
               x={sx(2 * t1)}
-              y={sy(yBot + 52)}
+              y={sy(yBot + 62)}
               width={proj * s}
-              height={52 * s}
-              rx="6"
+              height={62 * s}
+              rx={(62 * s) / 2.2}
+              fill={p.hiveFill}
+              fillOpacity="0.82"
+              stroke={p.ink}
+              strokeWidth="1.1"
+            />
+          );
+        })}
+        {/* 4 upper arched crown tiers (Y=1150..1430) tapering smoothly upward */}
+        {[0, 1, 2, 3].map((idx) => {
+          const yBot = 1150 + idx * 70;
+          const proj = 34 - idx * 4;
+          return (
+            <rect
+              key={`c-${idx}`}
+              x={sx(2 * t1)}
+              y={sy(yBot + 70)}
+              width={proj * s}
+              height={70 * s}
+              rx={(70 * s) / 2.2}
               fill={p.hiveFill}
               stroke={p.ink}
               strokeWidth="1.2"
@@ -191,12 +211,12 @@ export const SheetSectionPlan: React.FC<Props> = ({
         })}
       </g>
 
-      {/* P-03 Window Sill Ledge + P-04 Corbel */}
+      {/* P-03 Window Sill Ledge (28 mm exact thickness, Y=812..840) + P-04 Corbel (108 mm tall, Y=704..812) */}
       <rect
-        x={sx(t1 - 15)}
+        x={sx(t1)}
         y={sy(840)}
-        width={110 * s}
-        height={18 * s}
+        width={95 * s}
+        height={28 * s}
         rx="2"
         fill={p.woodFill}
         stroke={p.ink}
@@ -205,7 +225,7 @@ export const SheetSectionPlan: React.FC<Props> = ({
         onClick={() => onSelectPart('P-03')}
       />
       <path
-        d={`M ${sx(2 * t1)} ${sy(822)} L ${sx(2 * t1 + 78)} ${sy(822)} Q ${sx(2 * t1 + 45)} ${sy(755)} ${sx(2 * t1)} ${sy(702)} Z`}
+        d={`M ${sx(2 * t1)} ${sy(812)} L ${sx(2 * t1 + 72)} ${sy(812)} Q ${sx(2 * t1 + 42)} ${sy(752)} ${sx(2 * t1)} ${sy(704)} Z`}
         fill={p.woodFill}
         stroke={p.ink}
         strokeWidth="1.2"
@@ -213,20 +233,29 @@ export const SheetSectionPlan: React.FC<Props> = ({
         onClick={() => onSelectPart('P-04')}
       />
 
-      {/* P-07 Clean Signboard Layer on Spacer Blocks P-08 */}
+      {/* P-07 Clean Signboard Layer on Spacer Blocks P-08 (Y=1555..1800 aligned with A-101) */}
       <rect x={sx(2 * t1)} y={sy(1670)} width={12 * s} height={60 * s} fill={p.inkMuted} />
       <rect
         x={sx(2 * t1 + 12)}
-        y={sy(1795)}
+        y={sy(1800)}
         width={9 * s}
-        height={240 * s}
+        height={245 * s}
         fill={p.signFill}
         stroke={p.ink}
         strokeWidth="1.3"
         className="cursor-pointer"
         onClick={() => onSelectPart('P-07')}
       />
-      <rect x={sx(2 * t1 + 21)} y={sy(1720)} width={6 * s} height={90 * s} fill={p.greenAccent} />
+      {/* P-07L Raised Black Letters */}
+      <rect
+        x={sx(2 * t1 + 21)}
+        y={sy(1752)}
+        width={6 * s}
+        height={96 * s}
+        fill={theme === 'cyanotype' ? p.ink : '#121212'}
+        className="cursor-pointer"
+        onClick={() => onSelectPart('P-07L')}
+      />
 
       {/* P-14 Rear Puppeteer Stage Shroud + Blackout Curtain + Puppeteer Arm Ergonomics */}
       <path
@@ -366,18 +395,52 @@ export const SheetSectionPlan: React.FC<Props> = ({
         {/* Window Opening in Plan (370mm) */}
         <rect x={px(315)} y={py(t1)} width={370 * planScale} height={t1 * planScale} fill={p.bg} stroke={p.accent} strokeWidth="1" strokeDasharray="3 2" />
 
-        {/* Window Sill Bar P-03 projecting forward */}
+        {/* Window Sill Bar P-03 projecting forward + Twin Corbels P-04 underneath (centered at X=348 & X=652) */}
+        <rect
+          x={px(312)}
+          y={py(2 * t1)}
+          width={72 * planScale}
+          height={72 * planScale}
+          fill={p.sectionFill}
+          stroke={p.hiddenColor}
+          strokeWidth="0.9"
+          strokeDasharray="3 2"
+        />
+        <rect
+          x={px(616)}
+          y={py(2 * t1)}
+          width={72 * planScale}
+          height={72 * planScale}
+          fill={p.sectionFill}
+          stroke={p.hiddenColor}
+          strokeWidth="0.9"
+          strokeDasharray="3 2"
+        />
         <rect
           x={px(270)}
-          y={py(t1 - 4)}
+          y={py(t1)}
           width={460 * planScale}
           height={95 * planScale}
           rx="2"
           fill={p.hiveFill}
-          fillOpacity="0.45"
+          fillOpacity="0.42"
           stroke={p.ink}
           strokeWidth="1.3"
         />
+        {/* Overhead P-07 Signboard Projection (860 mm wide, X=70..930) */}
+        <rect
+          x={px(70)}
+          y={py(2 * t1 + 12)}
+          width={860 * planScale}
+          height={15 * planScale}
+          fill="none"
+          stroke={p.accent}
+          strokeWidth="1"
+          strokeDasharray="6 3"
+        />
+        <text x={px(930) - 4} y={py(2 * t1 + 12) - 4} textAnchor="end" fontSize="6.8" fontFamily="IBM Plex Mono, monospace" fill={p.accent}>
+          P-07 OVERHEAD (860mm)
+        </text>
 
         {/* P-18 Hollow Log Tunnel Footprint + P-19 Stump Plaque */}
         <rect
@@ -411,12 +474,12 @@ export const SheetSectionPlan: React.FC<Props> = ({
           P-19 SIGN
         </text>
 
-        {/* 4 Stepping Disc Positioning Zones along center pathway */}
+        {/* 4 Stepping Disc Positioning Zones centered along CL X=500 */}
         {showDecor &&
           [75, 130, 185, 240].map((mz, idx) => (
             <circle
               key={idx}
-              cx={px(535)}
+              cx={px(500)}
               cy={py(mz)}
               r={26 * planScale}
               fill="none"
@@ -471,7 +534,7 @@ export const SheetSectionPlan: React.FC<Props> = ({
           strokeDasharray="5 3"
         />
         <text x={px(500)} y={py(-105)} textAnchor="middle" fontSize="9.5" fontFamily="IBM Plex Mono, monospace" fill={p.inkMuted}>
-          PUPPETEER REAR BAY (600mm CLEAR SPAN)
+          PUPPETEER REAR BAY (560mm CLEAR SPAN)
         </text>
 
         {/* Plan Dimensions */}
@@ -526,7 +589,7 @@ export const SheetSectionPlan: React.FC<Props> = ({
             • Center of Gravity (CoG): ~68 mm forward of rear edge, Y = 740 mm (low-mass poplar lite-ply).
           </text>
           <text x="16" y="98">
-            • Overturning Resistance: Base gussets P-12 ({config.depthMm - 30}×550mm) + gate cheeks lock 90° moment.
+            • Overturning Resistance: Base gussets P-12 ({config.depthMm - 30}×540mm) + gate cheeks lock 90° moment.
           </text>
           <text x="16" y="118">
             • Sill Clearance: 840 mm top height accommodates seated (450mm stool) or kneeling puppeteer.
@@ -540,20 +603,18 @@ export const SheetSectionPlan: React.FC<Props> = ({
         </g>
       </g>
 
-      {/* Balloons on Section A-A */}
+      {/* Balloons on Section A-A (verified against spec.ts part numbers) */}
       {showBalloons && (
         <g>
-          <PartBalloon num={12} partId="P-11" tx={sx(6)} ty={sy(1300)} bx={sx(-120)} by={sy(1300)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={15} partId="P-14" tx={sx(-80)} ty={sy(1105)} bx={sx(-195)} by={fySafe(sy(1180))} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={13} partId="P-12" tx={sx(120)} ty={sy(350)} bx={sx(-120)} by={sy(350)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={7} partId="P-07" tx={sx(2 * t1 + 16)} ty={sy(1680)} bx={sx(config.depthMm + 60)} by={sy(1680)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={11} partId="P-11" tx={sx(6)} ty={sy(1300)} bx={sx(-120)} by={sy(1300)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={14} partId="P-14" tx={sx(-80)} ty={sy(1105)} bx={sx(-195)} by={sy(1170)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={12} partId="P-12" tx={sx(120)} ty={sy(350)} bx={sx(-120)} by={sy(350)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
           <PartBalloon num={5} partId="P-05" tx={sx(42)} ty={sy(1210)} bx={sx(config.depthMm + 60)} by={sy(1240)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
-          <PartBalloon num={3} partId="P-03" tx={sx(95)} ty={sy(832)} bx={sx(config.depthMm + 60)} by={sy(832)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={3} partId="P-03" tx={sx(95)} ty={sy(826)} bx={sx(config.depthMm + 60)} by={sy(826)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
+          <PartBalloon num={4} partId="P-04" tx={sx(60)} ty={sy(745)} bx={sx(config.depthMm + 60)} by={sy(715)} palette={p} selectedPartId={selectedPartId} onSelectPart={onSelectPart} />
         </g>
       )}
     </CadSheetFrame>
   );
 };
-
-function fySafe(v: number) {
-  return v;
-}

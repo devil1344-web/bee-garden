@@ -98,16 +98,16 @@ function createWoodDiscTexture(anisotropy: number): { map: THREE.CanvasTexture; 
   b.height = 512;
   const bCtx = b.getContext('2d')!;
 
-  ctx.fillStyle = '#d6b084';
+  ctx.fillStyle = '#b88438';
   ctx.fillRect(0, 0, 512, 512);
   bCtx.fillStyle = '#888888';
   bCtx.fillRect(0, 0, 512, 512);
 
-  // Crisp weathered grain planks matching photo stepping discs
+  // Crisp weathered grain planks matching darkened golden booth palette
   for (let i = 0; i < 120; i++) {
     const y = (i / 120) * 512;
     const h = 2 + (i % 4);
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(116, 72, 34, 0.2)' : 'rgba(250, 228, 194, 0.2)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(98, 56, 16, 0.24)' : 'rgba(232, 186, 102, 0.18)';
     ctx.fillRect(0, y, 512, h);
     bCtx.fillStyle = i % 2 === 0 ? '#787878' : '#b2b2b2';
     bCtx.fillRect(0, y, 512, h * 0.7);
@@ -227,7 +227,7 @@ function createStumpSignTexture(anisotropy: number): THREE.CanvasTexture {
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(256, 320, 232, 294, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#f5da9f';
+  ctx.fillStyle = '#cfa046';
   ctx.fill();
   ctx.lineWidth = 14;
   ctx.strokeStyle = '#8b5a2b';
@@ -350,10 +350,10 @@ function createSunflowerPetalTexture(anisotropy: number): THREE.CanvasTexture {
   c.height = 256;
   const ctx = c.getContext('2d')!;
   const grad = ctx.createLinearGradient(0, 256, 0, 0);
-  grad.addColorStop(0, '#d97800');
-  grad.addColorStop(0.28, '#ffa800');
-  grad.addColorStop(0.75, '#ffd40c');
-  grad.addColorStop(1, '#ffea3a');
+  grad.addColorStop(0, '#a85202');
+  grad.addColorStop(0.28, '#d47b04');
+  grad.addColorStop(0.75, '#e5a408');
+  grad.addColorStop(1, '#edbb0c');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 256);
 
@@ -797,17 +797,17 @@ export function buildBeeGardenDecor(anisotropy: number, anchor: RawAnchor): Deco
   const matSunCenter = track(
     new THREE.MeshStandardMaterial({ map: sunCenterMaps.map, bumpMap: sunCenterMaps.bump, bumpScale: 0.014, roughness: 0.94 })
   );
-  const matSunPetal = track(new THREE.MeshStandardMaterial({ map: sunPetalTex, roughness: 0.46, side: THREE.DoubleSide }));
+  const matSunPetal = track(new THREE.MeshStandardMaterial({ map: sunPetalTex, roughness: 0.58, envMapIntensity: 0.72, side: THREE.DoubleSide }));
   const matSunPetalInner = track(
-    new THREE.MeshStandardMaterial({ map: sunPetalTex, color: 0xfff0c2, roughness: 0.48, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ map: sunPetalTex, color: 0xffe4a0, roughness: 0.60, envMapIntensity: 0.72, side: THREE.DoubleSide })
   );
-  const matCosmosPink = track(new THREE.MeshStandardMaterial({ map: cosmosPetalTex, roughness: 0.46, side: THREE.DoubleSide }));
-  const matCosmosCenter = track(new THREE.MeshStandardMaterial({ color: 0xffc418, roughness: 0.72 }));
-  const matDaisyWhite = track(new THREE.MeshStandardMaterial({ color: 0xfdfcf7, roughness: 0.54, side: THREE.DoubleSide }));
+  const matCosmosPink = track(new THREE.MeshStandardMaterial({ map: cosmosPetalTex, roughness: 0.48, side: THREE.DoubleSide }));
+  const matCosmosCenter = track(new THREE.MeshStandardMaterial({ color: 0xd49206, roughness: 0.76 }));
+  const matDaisyWhite = track(new THREE.MeshStandardMaterial({ color: 0xf7f2e3, roughness: 0.60, side: THREE.DoubleSide }));
 
   const matBlackGloss = track(new THREE.MeshStandardMaterial({ color: 0x0f0d0c, roughness: 0.2, metalness: 0.16 }));
   const matBlackMatte = track(new THREE.MeshStandardMaterial({ color: 0x161311, roughness: 0.72 }));
-  const matBeeYellow = track(new THREE.MeshStandardMaterial({ color: 0xffbe00, roughness: 0.44 }));
+  const matBeeYellow = track(new THREE.MeshStandardMaterial({ color: 0xd99b06, roughness: 0.52 }));
   const matBeeWing = track(
     new THREE.MeshPhysicalMaterial({
       map: beeWingTex,

@@ -7,9 +7,94 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { Trash2, RotateCcw, Download, Sparkles } from 'lucide-react';
 import { BoothConfig } from '../cad/spec';
 import { buildBeeGardenDecor, DecorBuildResult } from '../cad/beeGardenDecor';
+import {
+  ArchSignResult,
+  buildCleanBeeGardenSign,
+  removeOverlappingSignTriangles,
+} from '../cad/beeGardenSignFix';
+import {
+  BeeCombResult,
+  buildRefinedBeeComb,
+  removeOverlappingCombTriangles,
+} from '../cad/beeGardenCombFix';
 
 interface ThreeAssemblyViewProps {
   config: BoothConfig;
+}
+
+/**
+ * Re-grades a GLB texture into a sharper, richer darkened golden-yellow matching
+ * the refined bee comb palette while preserving non-yellow hues (green leaves,
+ * flowers, dark accents) on detailed front textures.
+ */
+function createDarkenedYellowTexture(
+  srcTex: THREE.Texture,
+  isPlainPlywood: boolean,
+  anisotropy: number
+): THREE.CanvasTexture | null {
+  try {
+    const img = srcTex.image as { width?: number; height?: number } | null;
+    if (!img || !img.width || !img.height) return null;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.drawImage(srcTex.image as CanvasImageSource, 0, 0, canvas.width, canvas.height);
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = imgData.data;
+
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+
+      if (isPlainPlywood) {
+        // Pure plywood wood-grain panels -> rich darkened golden-yellow
+        d[i] = Math.min(255, Math.round(r * 0.86));
+        d[i + 1] = Math.min(255, Math.round(g * 0.63));
+        d[i + 2] = Math.min(255, Math.round(b * 0.14));
+      } else {
+        // Selective golden-yellow deepening on Front_Detailed so greens/flowers stay clean
+        const warmth = Math.min(
+          1,
+          Math.max(0, (r - Math.max(g * 0.94, b * 1.15)) / 52)
+        );
+        const lumGate = Math.min(1, Math.max(0, (r - 65) / 60));
+        const isYellowish = g > b * 1.12 && r >= g * 0.95 ? 1 : 0;
+        const w = Math.max(warmth * 0.85, isYellowish * 0.95) * lumGate;
+
+        const yr = r * 0.86;
+        const yg = g * 0.64;
+        const yb = b * 0.18;
+
+        const nr = r * 0.92;
+        const ng = g * 0.92;
+        const nb = b * 0.90;
+
+        d[i] = Math.min(255, Math.round(nr + (yr - nr) * w));
+        d[i + 1] = Math.min(255, Math.round(ng + (yg - ng) * w));
+        d[i + 2] = Math.min(255, Math.round(nb + (yb - nb) * w));
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+
+    const out = new THREE.CanvasTexture(canvas);
+    out.colorSpace = THREE.SRGBColorSpace;
+    out.flipY = srcTex.flipY;
+    out.wrapS = srcTex.wrapS;
+    out.wrapT = srcTex.wrapT;
+    out.minFilter = THREE.LinearMipmapLinearFilter;
+    out.magFilter = THREE.LinearFilter;
+    out.anisotropy = anisotropy;
+    out.needsUpdate = true;
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) => {
@@ -19,6 +104,8 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
   const glbObjectRef = useRef<THREE.Object3D | null>(null);
   const glbBlobUrlRef = useRef<string | null>(null);
   const decorRef = useRef<DecorBuildResult | null>(null);
+  const signRef = useRef<ArchSignResult | null>(null);
+  const combRef = useRef<BeeCombResult | null>(null);
   const maxAnisoRef = useRef<number>(1);
 
   const [contextLost, setContextLost] = useState(false);
@@ -59,6 +146,14 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
   };
 
   const clearGlbModel = () => {
+    if (signRef.current) {
+      signRef.current.dispose();
+      signRef.current = null;
+    }
+    if (combRef.current) {
+      combRef.current.dispose();
+      combRef.current = null;
+    }
     if (decorRef.current) {
       decorRef.current.dispose();
       decorRef.current = null;
@@ -148,13 +243,29 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
         const maxDim = Math.max(size.x, size.y, size.z, 0.001);
         const autoScale = maxDim > 2.4 || maxDim < 0.12 ? 1.2 / maxDim : 1.0;
 
+        let isBeeGardenModel = false;
+        const recoloredMaps = new Map<string, THREE.Texture>();
+        const replacedOriginals = new Set<THREE.Texture>();
         model.position.set(-center.x, -box.min.y, -center.z);
         model.traverse((node) => {
           if ((node as THREE.Mesh).isMesh) {
             const mesh = node as THREE.Mesh;
             const name = mesh.name || mesh.parent?.name || '';
             const isFront = /Front_Detailed/i.test(name);
+            const isSides = /Sides_Top_Bottom/i.test(name);
             const isBackOrSide = /Sides_Top_Bottom|Rear_Plain/i.test(name);
+
+            if (isFront || isSides) {
+              isBeeGardenModel = true;
+              // Strip holed/overlapping GLB triangles from the BEE GARDEN arch sign zone
+              // before recomputing normals so plain plywood cannot poke through the lettering.
+              removeOverlappingSignTriangles(mesh, true);
+              // Strip old muddy/low-poly beehive triangles strictly forward of the booth wall
+              // so the refined 3D honey-gold bee comb renders cleanly with zero Z-fighting.
+              removeOverlappingCombTriangles(mesh);
+            } else if (/Rear_Plain/i.test(name)) {
+              removeOverlappingCombTriangles(mesh);
+            }
 
             if (!mesh.geometry.attributes.normal) {
               mesh.geometry.computeVertexNormals();
@@ -165,16 +276,39 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
               if (!m) return;
               const std = m as THREE.MeshStandardMaterial;
               if (std.map) {
-                std.map.anisotropy = maxAnisoRef.current;
-                std.map.needsUpdate = true;
+                const origMap = std.map;
+                if (!recoloredMaps.has(origMap.uuid)) {
+                  const darkened = createDarkenedYellowTexture(origMap, isBackOrSide, maxAnisoRef.current);
+                  if (darkened) {
+                    recoloredMaps.set(origMap.uuid, darkened);
+                  } else {
+                    recoloredMaps.set(origMap.uuid, origMap);
+                  }
+                }
+                const nextMap = recoloredMaps.get(origMap.uuid)!;
+                if (nextMap !== origMap) {
+                  std.map = nextMap;
+                  replacedOriginals.add(origMap);
+                } else {
+                  std.map.anisotropy = maxAnisoRef.current;
+                  std.map.needsUpdate = true;
+                  if (isBackOrSide || isFront) {
+                    std.color.setHex(0xdca83c);
+                  }
+                }
+              } else if (isBackOrSide || isFront) {
+                std.color.setHex(0xc98b18);
               }
               if (isFront) {
-                std.roughness = 0.58;
+                std.roughness = 0.74;
+                std.envMapIntensity = 0.48;
                 m.polygonOffset = true;
                 m.polygonOffsetFactor = -2;
                 m.polygonOffsetUnits = -4;
                 m.needsUpdate = true;
               } else if (isBackOrSide) {
+                std.roughness = 0.84;
+                std.envMapIntensity = 0.48;
                 m.polygonOffset = true;
                 m.polygonOffsetFactor = 2;
                 m.polygonOffsetUnits = 4;
@@ -195,23 +329,46 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
             }
           }
         });
+        replacedOriginals.forEach((tex) => tex.dispose());
 
         const wrapper = new THREE.Group();
         wrapper.add(model);
+
+        if (signRef.current) {
+          signRef.current.dispose();
+          signRef.current = null;
+        }
+        if (isBeeGardenModel) {
+          const cleanSign = buildCleanBeeGardenSign(maxAnisoRef.current);
+          model.add(cleanSign.group);
+          signRef.current = cleanSign;
+        }
+
+        if (combRef.current) {
+          combRef.current.dispose();
+          combRef.current = null;
+        }
+        if (isBeeGardenModel) {
+          const refinedComb = buildRefinedBeeComb(maxAnisoRef.current);
+          model.add(refinedComb.group);
+          combRef.current = refinedComb;
+        }
 
         if (decorRef.current) {
           decorRef.current.dispose();
           decorRef.current = null;
         }
-        const decor = buildBeeGardenDecor(maxAnisoRef.current, {
-          cx: center.x,
-          floorY: -0.919,
-          zBack: -0.37,
-          zFront: 0.36,
-        });
-        decor.group.visible = showClientDecor;
-        model.add(decor.group);
-        decorRef.current = decor;
+        if (isBeeGardenModel) {
+          const decor = buildBeeGardenDecor(maxAnisoRef.current, {
+            cx: center.x,
+            floorY: -0.919,
+            zBack: -0.37,
+            zFront: 0.36,
+          });
+          decor.group.visible = showClientDecor;
+          model.add(decor.group);
+          decorRef.current = decor;
+        }
 
         wrapper.scale.setScalar(autoScale);
         wrapper.position.set(0, 0, 0);
@@ -284,7 +441,7 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     maxAnisoRef.current = renderer.capabilities.getMaxAnisotropy();
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 0.94;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
@@ -311,10 +468,10 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
 
-    const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0xcbd5e1, 0.55);
+    const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0xcbd5e1, 0.42);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff5e0, 2.15);
+    const keyLight = new THREE.DirectionalLight(0xfff5e0, 1.95);
     keyLight.position.set(1.9, 3.3, 3.9);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.width = isSoftwareGl ? 1024 : 2048;
@@ -327,7 +484,7 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
     keyLight.shadow.normalBias = 0.035;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.85);
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.68);
     rimLight.position.set(-2.0, 2.2, -2.0);
     scene.add(rimLight);
 
@@ -356,7 +513,7 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
 
     // Automatically load the Bee Garden GLB model on startup.
     const abortController = new AbortController();
-    fetch('/models/bee%20garden.glb', { signal: abortController.signal })
+    fetch('/models/bee%20garden%20update.glb', { signal: abortController.signal })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Failed to load Bee Garden model: ${response.status}`);
@@ -365,7 +522,7 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
       })
       .then((blob) => {
         if (abortController.signal.aborted) return;
-        const file = new File([blob], 'bee garden.glb', {
+        const file = new File([blob], 'bee garden update.glb', {
           type: 'model/gltf-binary',
         });
         loadGlbFile(file);
@@ -445,6 +602,14 @@ export const ThreeAssemblyView: React.FC<ThreeAssemblyViewProps> = ({ config }) 
       window.removeEventListener('resize', handleResize);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      if (signRef.current) {
+        signRef.current.dispose();
+        signRef.current = null;
+      }
+      if (combRef.current) {
+        combRef.current.dispose();
+        combRef.current = null;
+      }
       if (decorRef.current) {
         decorRef.current.dispose();
         decorRef.current = null;

@@ -29,7 +29,7 @@ export const SheetFramingDetails: React.FC<Props> = ({
   const ry = (mmY: number) => originY - mmY * s;
 
   const t1 = config.primaryPlyMm;
-  const topArchR = 560 * s;
+  const topArchR = DATUMS.BACKDROP_ARCH_R * s;
   const winR = DATUMS.WINDOW_ARCH_R * s;
 
   const backdropRearPath = `
@@ -72,12 +72,12 @@ export const SheetFramingDetails: React.FC<Props> = ({
       {/* Full 1000mm Rear Plinth Edge P-01 */}
       <rect x={rx(0)} y={ry(t1)} width={1000 * s} height={t1 * s} fill={`url(#ply-hatch-${theme})`} stroke={p.ink} strokeWidth="1.4" />
 
-      {/* Unobstructed Puppeteer Bay Zone Highlight */}
+      {/* Unobstructed Puppeteer Bay Zone Highlight (exact 560 × 1125 mm between battens) */}
       <rect
         x={rx(220)}
-        y={ry(1350)}
+        y={ry(1480)}
         width={560 * s}
-        height={950 * s}
+        height={1125 * s}
         fill={p.accent}
         fillOpacity="0.06"
         stroke={p.accent}
@@ -88,7 +88,7 @@ export const SheetFramingDetails: React.FC<Props> = ({
         CLEAR PUPPETEER ACCESS BAY
       </text>
       <text x={rx(500)} y={ry(600)} textAnchor="middle" fontSize="9.5" fontFamily="IBM Plex Mono, monospace" fill={p.inkMuted}>
-        NO CROSS-BATTENS BETWEEN Y=400 &amp; Y=1350
+        NO CROSS-BATTENS BETWEEN Y=355 &amp; Y=1480
       </text>
 
       {/* P-11L & P-11R Vertical Rear Stiles (X=160 & X=780) */}
@@ -230,7 +230,7 @@ export const SheetFramingDetails: React.FC<Props> = ({
           <text x="0" y="36">• 4 upper arched crown tiers + 5 horizontal side coil pairs.</text>
           <text x="0" y="56">• Core: {t1}mm Lite-Ply bonded to P-02; Front: {t1}mm bullnose roundover.</text>
           <text x="0" y="76">• Alignment: 2× Ø8mm beech dowels per tier prevent slippage.</text>
-          <text x="0" y="96">• Window Reveal (P-06): 9mm liner + 7× M6 silver dome bolts.</text>
+          <text x="0" y="96">• Window Reveal (P-06): 9mm liner + 7× M6 bolts &amp; decorative arch rivets.</text>
           <text x="0" y="122" fontWeight="600" fontFamily="IBM Plex Mono, monospace" fill={p.ink}>
             TOTAL RELIEF PROJECTION: {t1 * 2} mm PROUD OF BACKDROP FACE
           </text>
@@ -248,13 +248,13 @@ export const SheetFramingDetails: React.FC<Props> = ({
         <g transform="translate(65, 62)">
           {/* Backdrop */}
           <rect x="40" y="0" width="24" height="175" fill={`url(#ply-hatch-${theme})`} stroke={p.ink} strokeWidth="1.5" />
-          {/* Sill P-03 */}
-          <rect x="20" y="45" width="135" height="24" rx="4" fill={p.woodFill} stroke={p.ink} strokeWidth="1.5" />
+          {/* Sill P-03 (28 mm laminated) */}
+          <rect x="20" y="45" width="135" height="28" rx="4" fill={p.woodFill} stroke={p.ink} strokeWidth="1.5" />
           {/* Corbel P-04 */}
-          <path d="M 64 69 L 138 69 Q 105 115 64 155 Z" fill={p.woodFill} stroke={p.ink} strokeWidth="1.4" />
+          <path d="M 64 73 L 138 73 Q 105 118 64 158 Z" fill={p.woodFill} stroke={p.ink} strokeWidth="1.4" />
           {/* Screws */}
-          <line x1="12" y1="57" x2="58" y2="57" stroke={p.accent} strokeWidth="1.5" strokeDasharray="3 2" />
-          <line x1="28" y1="100" x2="80" y2="100" stroke={p.accent} strokeWidth="1.5" strokeDasharray="3 2" />
+          <line x1="12" y1="59" x2="58" y2="59" stroke={p.accent} strokeWidth="1.5" strokeDasharray="3 2" />
+          <line x1="28" y1="104" x2="80" y2="104" stroke={p.accent} strokeWidth="1.5" strokeDasharray="3 2" />
           <text x="88" y="34" textAnchor="middle" fontSize="9.5" fontFamily="IBM Plex Mono, monospace" fill={p.dimColor}>
             Y = 840 mm DATUM
           </text>
@@ -262,11 +262,11 @@ export const SheetFramingDetails: React.FC<Props> = ({
 
         <g transform="translate(275, 68)" fontSize="10.8" fontFamily="IBM Plex Sans, sans-serif" fill={p.inkMuted}>
           <text x="0" y="14" fontWeight="700" fill={p.accent}>
-            SILL & CORBEL ASSEMBLY
+            SILL &amp; CORBEL ASSEMBLY
           </text>
-          <text x="0" y="36">• Sill Thickness: 18mm laminated ({t1}mm + 6mm) with R6 smooth bullnose edge.</text>
-          <text x="0" y="56">• Fasteners: 4× Ø4.0×30mm screws driven from rear of P-02 into P-03 sill edge.</text>
-          <text x="0" y="76">• Corbels (P-04): Glued & pocket-screwed from rear at X=355 & X=645mm.</text>
+          <text x="0" y="36">• Sill Thickness: 28mm laminated (2×{t1}mm + 4mm cap) with R6 bullnose edge.</text>
+          <text x="0" y="56">• Fasteners: 2× M6 silver dome bolts + rear screws into P-03 sill edge.</text>
+          <text x="0" y="76">• Corbels (P-04): 72×108mm glued &amp; screwed at X=348 &amp; X=652mm.</text>
           <text x="0" y="96">• Rear Sill Lip: 20mm inner ledge prevents puppet prop snagging on backdrop.</text>
           <text x="0" y="122" fontWeight="600" fontFamily="IBM Plex Mono, monospace" fill={p.ink}>
             SILL LOAD RATING: 8 KG STATIC (DISPLAY PROPS ONLY)
@@ -304,7 +304,7 @@ export const SheetFramingDetails: React.FC<Props> = ({
           </text>
           <text x="0" y="36">• Plinth-to-Backdrop: 6× Ø4.0×30mm countersunk screws upward through P-01 + PVA glue.</text>
           <text x="0" y="56">• Corner Gussets (P-12): Pocket-screwed into P-01 plinth & vertical stiles P-11.</text>
-          <text x="0" y="76">• Gate Wings (P-10): {config.gateStyle === 'hinged' ? '2× 50mm brass hinges per side; magnetic catch locks open 90°.' : 'Steel L-brackets bolt wings rigidly to P-01.'}</text>
+          <text x="0" y="76">• Gate Wings (P-10): {config.gateStyle === 'hinged' ? '2× 75×22mm matte black strap hinges per side; Ø38mm knobs &amp; corner bolt.' : 'Steel L-brackets bolt wings rigidly to P-01.'}</text>
           <text x="0" y="96">• Non-Slip Pads: 4× 2mm EPDM rubber pads recessed under P-01 corners.</text>
         </g>
       </g>

@@ -80,6 +80,7 @@ export const DATUMS = {
   WINDOW_ARCH_R: 185, // 370 / 2 = 185 mm exact
   BACKDROP_EDGE_Y: 1665, // Arched top side edge height under BEE GARDEN banner
   BACKDROP_TOP_Y: 1790, // Backdrop top crown tucked cleanly behind sign
+  BACKDROP_ARCH_R: 525, // Exact arc radius giving 125 mm rise over 680 mm span (1665 -> 1790 mm)
   SHEET_W: 1220,
   SHEET_H: 2440,
   LITE_PLY_DENSITY_KG_M3: 420,
@@ -144,7 +145,7 @@ export function getPartsList(config: BoothConfig): PartSpec[] {
       material: `2× ${t1}mm Laminated Lite-Ply`,
       cncOp: 'Curved Tapered Corbel Profile',
       finish: 'Warm Honey Oak Stain',
-      notes: 'Mounted at X=335 mm and X=665 mm beneath P-03 sill bar with rounded lower tips.',
+      notes: 'Mounted at X=348 mm and X=652 mm (500 ± 152 mm) directly beneath the 2 silver sill bolts with rounded lower tips.',
     },
     {
       id: 'P-05',
@@ -157,8 +158,8 @@ export function getPartsList(config: BoothConfig): PartSpec[] {
       thicknessMm: 2 * t1,
       material: `${t1}mm Core + ${t1}mm Bullnose Shaped Lite-Ply`,
       cncOp: '4× Upper Arched Tiers + 5× Side Flanking Horizontal Pairs + R12 Roundover',
-      finish: 'Buttercup Beehive Yellow Satin Enamel (#FACC15)',
-      notes: '4 smooth arched coils above the window crown + 5 horizontal side coil pairs flanking down past sill bottom.',
+      finish: 'Deep Golden Honey Yellow Satin Enamel (#EDB109 / #D98F06)',
+      notes: 'Spans Y=840–1430 mm (max width 610 mm): 4 deeply curved arched coils above window crown + 5 flanking horizontal coil pairs.',
     },
     {
       id: 'P-06',
@@ -171,8 +172,8 @@ export function getPartsList(config: BoothConfig): PartSpec[] {
       thicknessMm: 9,
       material: '9mm Lite Plywood + Kerf Liner',
       cncOp: 'Arch Frame Profile Cut + 7× Bolt Holes (370×240mm Clear)',
-      finish: 'Warm Honey Oak Stain + 7 Silver Carriage Bolts',
-      notes: 'Frames the exact 370×240 mm puppet opening with 7 evenly spaced visible silver dome bolts along the rim.',
+      finish: 'Warm Honey Oak Stain + 7 Silver Carriage Bolts & Arch Rivets',
+      notes: 'Frames the exact 370×240 mm puppet opening with 7 M6 silver dome bolts and small decorative silver rivets along the upper arch rim.',
     },
     {
       id: 'P-07',
@@ -185,8 +186,8 @@ export function getPartsList(config: BoothConfig): PartSpec[] {
       thicknessMm: 9,
       material: '9mm Lite Plywood',
       cncOp: 'Clean Curved Arch Banner + 4× Corner Bolt Holes',
-      finish: 'Golden Honey Blonde Clearcoat + 4 Silver Bolts',
-      notes: 'Pure curved arch header (no Bee Kind plaque, no cartoon bees or flight trails) mounted with 4 visible silver corner bolts.',
+      finish: 'Deep Golden Honey Yellow (#BF8007) + 4 Silver Bolts',
+      notes: 'Pure curved arch header (Y=1555–1800 mm, crowning flush at OVERALL_H=1800 mm) mounted with 4 visible silver corner bolts.',
     },
     {
       id: 'P-07L',
@@ -199,8 +200,8 @@ export function getPartsList(config: BoothConfig): PartSpec[] {
       thicknessMm: 6,
       material: '6mm Lite Plywood',
       cncOp: '3mm Endmill Profile Cut (10 Block Letters)',
-      finish: 'Forest Moss Green Enamel (#256630)',
-      notes: 'Bold 84 mm cap height curved evenly along P-07 arch centerline.',
+      finish: 'Matte/Satin Black Enamel (#121212)',
+      notes: 'Bold enlarged 3D raised lettering curved concentrically along P-07 arch centerline.',
     },
     {
       id: 'P-08',
@@ -242,7 +243,7 @@ export function getPartsList(config: BoothConfig): PartSpec[] {
       material: `${t1}mm Lite Plywood`,
       cncOp: 'Rip Cut + Counterbore Screw Grid @ 250mm',
       finish: 'Clear Sealer',
-      notes: 'Positioned at X=160 mm and X=780 mm behind P-02 leaving clear 560 mm center puppeteer bay.',
+      notes: 'Positioned at X=160–220 mm and X=780–840 mm (Y=12–1620 mm) behind P-02 leaving clear 560 mm center puppeteer bay.',
     },
     {
       id: 'P-12',
@@ -256,7 +257,7 @@ export function getPartsList(config: BoothConfig): PartSpec[] {
       material: `${t1}mm Lite Plywood`,
       cncOp: 'Right-Triangle Profile + Lightening Cutout',
       finish: 'Clear Sealer',
-      notes: `Concealed behind base garden & gates strictly inside ${config.depthMm} mm overall depth envelope.`,
+      notes: `Concealed behind base garden & gates strictly inside ${config.depthMm} mm overall depth envelope (Y=12–552 mm).`,
     },
     {
       id: 'P-13',
@@ -270,7 +271,7 @@ export function getPartsList(config: BoothConfig): PartSpec[] {
       material: `${t1}mm Lite Plywood`,
       cncOp: 'Rect Profile Cut',
       finish: 'Clear Sealer',
-      notes: 'Spans 560 mm between P-11 stiles at Y=320 mm (low) and Y=1520 mm (high) — completely clear of window.',
+      notes: 'Spans 560 mm between P-11 stiles at Y=280–355 mm (center 318) and Y=1480–1555 mm (center 1518) — 1125 mm clear opening.',
     },
     {
       id: 'P-14',

@@ -27,6 +27,20 @@ export const SheetCncNesting: React.FC<Props> = ({ config, theme, selectedPartId
     return p.accent;
   };
 
+  const toCanonicalPartId = (nestedId: string) => {
+    if (nestedId === 'P-07L') return 'P-07L';
+    if (nestedId.startsWith('P-01S')) return 'P-01';
+    if (nestedId === 'P-03C') return 'P-03';
+    if (nestedId.startsWith('P-04')) return 'P-04';
+    if (nestedId.startsWith('P-05')) return 'P-05';
+    if (nestedId.startsWith('P-10')) return 'P-10';
+    if (nestedId.startsWith('P-11')) return 'P-11';
+    if (nestedId.startsWith('P-13')) return 'P-13';
+    if (nestedId.startsWith('P-14')) return 'P-14';
+    if (nestedId.startsWith('P-19')) return 'P-19';
+    return nestedId;
+  };
+
   return (
     <CadSheetFrame
       theme={theme}
@@ -118,13 +132,14 @@ export const SheetCncNesting: React.FC<Props> = ({ config, theme, selectedPartId
               const pw = item.w * ns;
               const ph = item.h * ns;
               const col = opColor(item.op);
-              const isSel = selectedPartId === item.partId || (selectedPartId && item.partId.startsWith(selectedPartId));
+              const canonicalId = toCanonicalPartId(item.partId);
+              const isSel = selectedPartId === item.partId || selectedPartId === canonicalId;
 
               return (
                 <g
                   key={item.partId}
                   className="cursor-pointer"
-                  onClick={() => onSelectPart(item.partId.replace(/[LRABCF]$/, '').replace(/P1|P2|R1/, ''))}
+                  onClick={() => onSelectPart(canonicalId)}
                 >
                   {/* Bounding box or exact shape */}
                   {item.shape === 'circle' ? (
@@ -151,19 +166,94 @@ export const SheetCncNesting: React.FC<Props> = ({ config, theme, selectedPartId
                   ) : item.shape === 'backdrop' ? (
                     <g>
                       <path
-                        d={`M ${px} ${py + ph} L ${px + pw} ${py + ph} L ${px + pw} ${py + (ph - DATUMS.BACKDROP_EDGE_Y * ns)} A ${560 * ns} ${560 * ns} 0 0 0 ${px} ${py + (ph - DATUMS.BACKDROP_EDGE_Y * ns)} Z`}
+                        d={`M ${px} ${py + ph} L ${px + pw} ${py + ph} L ${px + pw} ${py + (ph - (DATUMS.BACKDROP_EDGE_Y - config.primaryPlyMm) * ns)} A ${DATUMS.BACKDROP_ARCH_R * ns} ${DATUMS.BACKDROP_ARCH_R * ns} 0 0 0 ${px} ${py + (ph - (DATUMS.BACKDROP_EDGE_Y - config.primaryPlyMm) * ns)} Z`}
                         fill={isSel ? p.puppetAccent : col}
                         fillOpacity={isSel ? 0.32 : 0.16}
                         stroke={isSel ? p.puppetAccent : col}
                         strokeWidth={isSel ? 2 : 1.4}
                       />
-                      {/* Window cutout centered inside 680mm P-02 */}
+                      {/* Window cutout centered inside 680mm P-02 (Y relative to P-02 bottom = Y - ply) */}
                       <path
-                        d={`M ${px + 155 * ns} ${py + ph - 840 * ns} L ${px + 155 * ns} ${py + ph - 895 * ns} A ${185 * ns} ${185 * ns} 0 0 1 ${px + 525 * ns} ${py + ph - 895 * ns} L ${px + 525 * ns} ${py + ph - 840 * ns} Z`}
+                        d={`M ${px + 155 * ns} ${py + ph - (DATUMS.SILL_TOP_Y - config.primaryPlyMm) * ns} L ${px + 155 * ns} ${py + ph - (DATUMS.WINDOW_JAMB_TOP_Y - config.primaryPlyMm) * ns} A ${185 * ns} ${185 * ns} 0 0 1 ${px + 525 * ns} ${py + ph - (DATUMS.WINDOW_JAMB_TOP_Y - config.primaryPlyMm) * ns} L ${px + 525 * ns} ${py + ph - (DATUMS.SILL_TOP_Y - config.primaryPlyMm) * ns} Z`}
                         fill={p.bg}
                         stroke={col}
                         strokeWidth="1.2"
                       />
+                    </g>
+                  ) : item.shape === 'archSign' ? (
+                    <g>
+                      <path
+                        d={`M ${px} ${py + 153 * ns} A ${680 * ns} ${680 * ns} 0 0 1 ${px + pw} ${py + 153 * ns} L ${px + pw - 65 * ns} ${py + ph} A ${580 * ns} ${580 * ns} 0 0 0 ${px + 65 * ns} ${py + ph} Z`}
+                        fill={isSel ? p.puppetAccent : col}
+                        fillOpacity={isSel ? 0.35 : 0.18}
+                        stroke={isSel ? p.puppetAccent : col}
+                        strokeWidth={isSel ? 2 : 1.3}
+                      />
+                      {[
+                        [52, 144],
+                        [88, 202],
+                        [808, 144],
+                        [772, 202],
+                      ].map(([bx, by], bi) => (
+                        <circle key={bi} cx={px + bx * ns} cy={py + by * ns} r={2} fill={p.bg} stroke={col} strokeWidth="0.9" />
+                      ))}
+                    </g>
+                  ) : item.shape === 'windowArch' ? (
+                    <g>
+                      <path
+                        d={`M ${px} ${py + ph} L ${px} ${py + (ph - 55 * ns)} A ${213 * ns} ${213 * ns} 0 0 1 ${px + pw} ${py + (ph - 55 * ns)} L ${px + pw} ${py + ph} Z`}
+                        fill={isSel ? p.puppetAccent : col}
+                        fillOpacity={isSel ? 0.35 : 0.18}
+                        stroke={isSel ? p.puppetAccent : col}
+                        strokeWidth={isSel ? 2 : 1.3}
+                      />
+                      <path
+                        d={`M ${px + 28 * ns} ${py + ph} L ${px + 28 * ns} ${py + (ph - 55 * ns)} A ${185 * ns} ${185 * ns} 0 0 1 ${px + pw - 28 * ns} ${py + (ph - 55 * ns)} L ${px + pw - 28 * ns} ${py + ph} Z`}
+                        fill={p.bg}
+                        stroke={col}
+                        strokeWidth="1"
+                      />
+                      {[180, 145, 115, 90, 65, 35, 0].map((deg) => {
+                        const rad = (deg * Math.PI) / 180;
+                        return (
+                          <circle
+                            key={deg}
+                            cx={px + pw / 2 + Math.cos(rad) * 199 * ns}
+                            cy={py + (ph - 55 * ns) - Math.sin(rad) * 199 * ns}
+                            r="1.3"
+                            fill={p.bg}
+                            stroke={col}
+                            strokeWidth="0.7"
+                          />
+                        );
+                      })}
+                    </g>
+                  ) : item.shape === 'letters' ? (
+                    <g>
+                      <rect
+                        x={px}
+                        y={py}
+                        width={pw}
+                        height={ph}
+                        rx="2"
+                        fill={isSel ? p.puppetAccent : col}
+                        fillOpacity={isSel ? 0.32 : 0.14}
+                        stroke={isSel ? p.puppetAccent : col}
+                        strokeWidth={isSel ? 2 : 1.2}
+                      />
+                      <text
+                        x={px + pw / 2}
+                        y={py + ph / 2 + 4}
+                        textAnchor="middle"
+                        fontSize="12"
+                        fontWeight="800"
+                        letterSpacing="2"
+                        fontFamily="Plus Jakarta Sans, sans-serif"
+                        fill={theme === 'cyanotype' ? p.ink : '#121212'}
+                        opacity="0.72"
+                      >
+                        BEE GARDEN
+                      </text>
                     </g>
                   ) : item.shape === 'trianglePair' ? (
                     <g>
@@ -185,17 +275,36 @@ export const SheetCncNesting: React.FC<Props> = ({ config, theme, selectedPartId
                   ) : item.shape === 'hiveRing' ? (
                     <g>
                       <rect x={px} y={py} width={pw} height={ph} fill="none" stroke={p.inkMuted} strokeWidth="0.5" strokeDasharray="2 2" />
-                      {[0, 1, 2, 3, 4].map((ring) => {
-                        const r = (pw / 2) * (1 - ring * 0.14);
+                      {/* 4 upper arched crown tiers */}
+                      {[
+                        { y: 12, h: 64, w: 220 },
+                        { y: 82, h: 64, w: 345 },
+                        { y: 152, h: 64, w: 455 },
+                        { y: 222, h: 64, w: 545 },
+                      ].map((t, ti) => (
+                        <rect
+                          key={`ct-${ti}`}
+                          x={px + ((610 - t.w) / 2) * ns}
+                          y={py + (t.y / 590) * ph}
+                          width={t.w * ns}
+                          height={(t.h / 590) * ph}
+                          rx="6"
+                          fill={isSel ? p.puppetAccent : col}
+                          fillOpacity="0.2"
+                          stroke={col}
+                          strokeWidth="1"
+                        />
+                      ))}
+                      {/* 5 flanking horizontal coil pairs */}
+                      {[0, 1, 2, 3, 4].map((si) => {
+                        const swPair = (si === 2 ? 120 : si === 1 || si === 3 ? 116 : 108) * ns;
+                        const yOff = py + ((294 + si * 58) / 590) * ph;
+                        const ch = (52 / 590) * ph;
                         return (
-                          <path
-                            key={ring}
-                            d={`M ${px + pw / 2 - r} ${py + ph - 4} A ${r} ${r} 0 0 1 ${px + pw / 2 + r} ${py + ph - 4}`}
-                            fill="none"
-                            stroke={col}
-                            strokeWidth="3.5"
-                            opacity="0.75"
-                          />
+                          <g key={`sp-${si}`}>
+                            <rect x={px + 6} y={yOff} width={swPair} height={ch} rx="5" fill={isSel ? p.puppetAccent : col} fillOpacity="0.2" stroke={col} strokeWidth="1" />
+                            <rect x={px + pw - swPair - 6} y={yOff} width={swPair} height={ch} rx="5" fill={isSel ? p.puppetAccent : col} fillOpacity="0.2" stroke={col} strokeWidth="1" />
+                          </g>
                         );
                       })}
                     </g>
@@ -214,7 +323,7 @@ export const SheetCncNesting: React.FC<Props> = ({ config, theme, selectedPartId
                   )}
 
                   {/* Part Label inside or centered */}
-                  {pw > 45 && ph > 24 && (
+                  {pw > 45 && ph > 24 && item.shape !== 'letters' && (
                     <text
                       x={px + pw / 2}
                       y={py + ph / 2 + 3}
@@ -251,13 +360,13 @@ export const SheetCncNesting: React.FC<Props> = ({ config, theme, selectedPartId
             • Sheet Order List: 2× {config.primaryPlyMm}mm Lite-Ply (1220×2440), 1× 9mm Lite-Ply (1220×2440), 1× 6mm Lite-Ply (1220×2440).
           </text>
           <text x="16" y="76">
-            • Main 1000×1788mm Backdrop (P-02) cuts as ONE seamless piece on Sheet 1A — zero horizontal joint lines across the front face.
+            • Main 680×1788mm Backdrop (P-02) cuts as ONE seamless piece on Sheet 1A — zero horizontal joint lines across the front face.
           </text>
           <text x="16" y="96">
-            • Grain Orientation: Run outer ply grain vertically on P-02 backdrop & P-10 pickets for maximum stiffness and clean honey-oak staining.
+            • Grain Orientation: Run outer ply grain vertically on P-02 backdrop &amp; P-10 pickets for maximum stiffness and clean honey-oak staining.
           </text>
           <text x="16" y="116">
-            • Tabs & Onion-Skinning: Leave 3mm × 1.5mm holding tabs on small parts (P-04, P-07L, P-08, P-17) during CNC routing.
+            • Tabs &amp; Onion-Skinning: Leave 3mm × 1.5mm holding tabs on small parts (P-04, P-07L, P-08) during CNC routing.
           </text>
           <text x="16" y="138" fontWeight="700" fontFamily="IBM Plex Mono, monospace" fill={p.accent}>
             DXF EXPORT: CLICK &quot;DOWNLOAD DXF&quot; IN THE HEADER FOR 1:1 MILLIMETER VECTOR FILES READY FOR VCARVE / FUSION 360 / AUTOCAD.
